@@ -1,0 +1,13 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local secrets & environment variables
+.env
+
+# OS & IDE noise
+.DS_Store
+.vscode/
+.idea/
