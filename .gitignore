@@ -11,3 +11,6 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+
+# Downloaded font binaries
+synthetic_data/fonts/*.ttf
