@@ -5,14 +5,10 @@ from typing import Any
 
 import arabic_reshaper
 from bidi.algorithm import get_display
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
 FONTS_DIR = Path(__file__).resolve().parent / "fonts"
-
-
-def _shape_persian(text: str) -> str:
-    """Reshape Persian glyphs and apply BiDi order for Pillow rendering."""
-    return get_display(arabic_reshaper.reshape(text))
+HAS_RAQM = features.check("raqm")
 
 
 def resolve_font_path(bold: bool = False) -> Path | None:
@@ -43,10 +39,27 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
     return ImageFont.load_default(size=size)
 
 
+def _draw_fa_text(
+    draw: ImageDraw.ImageDraw,
+    xy: tuple[float, float],
+    text: str,
+    *,
+    fill: tuple[int, int, int],
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    anchor: str,
+) -> None:
+    """Render Persian text without double-reversing when Pillow has native libraqm support."""
+    if HAS_RAQM and isinstance(font, ImageFont.FreeTypeFont):
+        draw.text(xy, text, fill=fill, font=font, anchor=anchor, direction="rtl", language="fa")
+    else:
+        shaped = get_display(arabic_reshaper.reshape(text))
+        draw.text(xy, shaped, fill=fill, font=font, anchor=anchor)
+
+
 def _draw_plate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, plate: dict[str, str]) -> None:
     letter = plate["letter"]
-    # Taxi (ت) and public (ع) plates use a yellow background in Iran
-    bg_color = (245, 200, 35) if letter in {"ت", "ع"} else (255, 255, 255)
+    # Taxi (ت), public (ع), and agricultural (ک) plates use a yellow background in Iran
+    bg_color = (245, 200, 35) if letter in {"ت", "ع", "ک"} else (255, 255, 255)
 
     draw.rounded_rectangle([x, y, x + w, y + h], radius=8, fill=bg_color, outline=(25, 25, 25), width=3)
 
@@ -67,11 +80,11 @@ def _draw_plate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, plate
     cy = y + h // 2
 
     draw.text((main_left + main_w * 0.18, cy), plate["two_digits"], fill=(15, 15, 15), font=num_font, anchor="mm")
-    draw.text((main_left + main_w * 0.44, cy), _shape_persian(letter), fill=(15, 15, 15), font=num_font, anchor="mm")
+    _draw_fa_text(draw, (main_left + main_w * 0.44, cy), letter, fill=(15, 15, 15), font=num_font, anchor="mm")
     draw.text((main_left + main_w * 0.76, cy), plate["three_digits"], fill=(15, 15, 15), font=num_font, anchor="mm")
 
     iran_cx = iran_x + (x + w - iran_x) // 2
-    draw.text((iran_cx, y + 18), _shape_persian("ایران"), fill=(15, 15, 15), font=small_font, anchor="mm")
+    _draw_fa_text(draw, (iran_cx, y + 18), "ایران", fill=(15, 15, 15), font=small_font, anchor="mm")
     draw.text((iran_cx, y + h - 22), plate["iran_code"], fill=(15, 15, 15), font=num_font, anchor="mm")
 
 
@@ -93,7 +106,7 @@ def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str,
     value_font = _load_font(24, bold=False)
     mono_font = _load_font(22, bold=True)
 
-    draw.text((width - 45, 48), _shape_persian("کارت مشخصات خودرو (نمونه آزمایشی)"), fill=(255, 255, 255), font=title_font, anchor="rm")
+    _draw_fa_text(draw, (width - 45, 48), "کارت مشخصات خودرو (نمونه آزمایشی)", fill=(255, 255, 255), font=title_font, anchor="rm")
     draw.text((45, 58), "SYNTHETIC TEST CARD - NO REAL PII", fill=(210, 228, 250), font=sub_font, anchor="lm")
 
     _draw_plate(draw, x=48, y=132, w=390, h=86, plate=card["plate"])
@@ -109,9 +122,11 @@ def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str,
     y = 148
     usage_box: tuple[int, int, int, int] | None = None
     for label, val in rows_right:
-        draw.text((width - 48, y), _shape_persian(label), fill=(70, 82, 98), font=label_font, anchor="rm")
-        display_val = val if (val.isascii() and val.isdigit()) else _shape_persian(val)
-        draw.text((width - 255, y), display_val, fill=(15, 23, 42), font=value_font, anchor="rm")
+        _draw_fa_text(draw, (width - 48, y), label, fill=(70, 82, 98), font=label_font, anchor="rm")
+        if val.isascii() and val.isdigit():
+            draw.text((width - 255, y), val, fill=(15, 23, 42), font=value_font, anchor="rm")
+        else:
+            _draw_fa_text(draw, (width - 255, y), val, fill=(15, 23, 42), font=value_font, anchor="rm")
         if label == "کاربری:":
             usage_box = (width - 430, y - 22, width - 235, y + 22)
         y += 62
