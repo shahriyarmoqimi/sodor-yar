@@ -23,7 +23,7 @@ class PlateParts(BaseModel):
     def format_display(self) -> str | None:
         if not self.is_complete():
             return None
-        return f"{self.two_digits} {self.letter} {self.three_digits} ایران {self.iran_code}"
+        return f"{self.two_digits}-{self.letter}-{self.three_digits}-IR{self.iran_code}"
 
 
 class ExtractedVehicleCard(BaseModel):
@@ -55,7 +55,7 @@ class DiscrepancyItem(BaseModel):
     field: str
     card_value: str | None = None
     declared_value: str | None = None
-    message_fa: str
+    message: str
 
 
 class TimingBreakdown(BaseModel):

@@ -23,23 +23,12 @@ _ARABIC_TRANS = str.maketrans(
 _PLATE_REGEX = re.compile(r"(\d{2})[-\s/]*([^\d\s\-/_]+)[-\s/]*(\d{3})[-\s/]*(\d{2})")
 _YEAR_REGEX = re.compile(r"\b(1[34]\d{2})\b")
 
-USAGE_LABELS_FA: dict[str, str] = {
-    "personal": "شخصی",
-    "taxi": "تاکسی",
-    "public": "عمومی",
-    "cargo": "باری",
-    "agricultural": "کشاورزی",
-    "training": "آموزشی",
-    "government": "دولتی",
-}
-
-VEHICLE_TYPE_LABELS_FA: dict[str, str] = {
-    "sedan": "سواری",
-    "pickup": "وانت",
-    "truck": "کامیون/کامیونت",
-    "motorcycle": "موتورسیکلت",
-    "bus": "اتوبوس",
-    "minibus": "مینی‌بوس",
+# Boundary mapping from restricted Iranian plate letters to canonical English categories
+_PLATE_LETTER_CATEGORY: dict[str, str] = {
+    "ت": "taxi",
+    "ع": "public",
+    "ک": "agricultural",
+    "الف": "government",
 }
 
 
@@ -64,6 +53,14 @@ def normalize_plate_letter(letter: str | None) -> str | None:
     return cleaned
 
 
+def classify_plate_letter(letter: str | None) -> str | None:
+    """Map restricted Iranian plate letters to canonical English usage categories."""
+    normalized = normalize_plate_letter(letter)
+    if not normalized:
+        return None
+    return _PLATE_LETTER_CATEGORY.get(normalized)
+
+
 def _clean_digits(value: Any, expected_len: int) -> str | None:
     if value is None:
         return None
@@ -77,7 +74,7 @@ def parse_plate_string(raw: str | None) -> PlateParts:
     if not raw:
         return PlateParts()
     cleaned = normalize_persian_text(raw)
-    cleaned = re.sub(r"(ایران|iran)", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(ایران|iran|ir)", " ", cleaned, flags=re.IGNORECASE)
     match = _PLATE_REGEX.search(cleaned)
     if not match:
         return PlateParts()
