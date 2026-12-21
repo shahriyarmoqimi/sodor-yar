@@ -70,3 +70,8 @@ class AuditResponse(BaseModel):
     extracted_card: ExtractedVehicleCard
     discrepancies: list[DiscrepancyItem] = Field(default_factory=list)
     timing: TimingBreakdown = Field(default_factory=TimingBreakdown)
+
+
+class ExtractResponse(BaseModel):
+    extracted_card: ExtractedVehicleCard
+    timing: TimingBreakdown = Field(default_factory=TimingBreakdown)

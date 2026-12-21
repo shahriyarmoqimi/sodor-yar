@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from PIL import UnidentifiedImageError
+
+from app.config import settings
+from app.core.pipeline import extract_only, run_audit
+from app.core.vlm_extractor import check_ollama_health
+from app.schemas import AuditResponse, DeclaredPolicyForm, ExtractResponse
+
+app = FastAPI(
+    title="Sodor-Yar Pre-Issuance Audit API",
+    description=(
+        "Offline-first motor insurance pre-issuance audit sidecar combining local "
+        "Qwen2.5-VL extraction with a deterministic rule engine."
+    ),
+    version="0.1.0",
+)
+
+
+async def _read_image_bytes(upload: UploadFile) -> bytes:
+    data = await upload.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    return data
+
+
+@app.get("/health", tags=["system"])
+async def health() -> dict:
+    ollama_status = await check_ollama_health()
+    ready = bool(ollama_status.get("reachable") and ollama_status.get("model_available"))
+    return {
+        "status": "ok" if ready else "degraded",
+        "service": "sodor-yar",
+        "current_jalali_year": settings.current_jalali_year,
+        "ollama": ollama_status,
+    }
+
+
+@app.post("/v1/extract", response_model=ExtractResponse, tags=["audit"])
+async def extract_vehicle_card(
+    image: UploadFile = File(..., description="Iranian vehicle registration card image (JPEG/PNG)."),
+) -> ExtractResponse:
+    image_bytes = await _read_image_bytes(image)
+    try:
+        card, timing = await extract_only(image_bytes)
+    except (UnidentifiedImageError, OSError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="VLM extraction timed out.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail=f"VLM service error: {exc}") from exc
+
+    return ExtractResponse(extracted_card=card, timing=timing)
+
+
+@app.post("/v1/audit", response_model=AuditResponse, tags=["audit"])
+async def audit_pre_issuance(
+    image: UploadFile = File(..., description="Iranian vehicle registration card image (JPEG/PNG)."),
+    declared_plate: str = Form(..., description="License plate declared by applicant (e.g. '12 ب 345 ایران 66')."),
+    declared_usage: str = Form(..., description="Vehicle usage declared by applicant (e.g. 'شخصی' or 'personal')."),
+    declared_model_year: int = Form(..., description="4-digit Jalali model year declared by applicant."),
+    declared_vehicle_type: str = Form(..., description="Vehicle type declared by applicant (e.g. 'سواری' or 'sedan')."),
+    declared_discount_years: int = Form(..., ge=0, le=30, description="Declared no-claim discount years."),
+    declared_discount_percent: int = Form(..., ge=0, le=100, description="Declared no-claim discount percentage."),
+    has_previous_policy_transfer: bool = Form(
+        False,
+        description="Whether applicant claims discount transfer from a previous policy.",
+    ),
+) -> AuditResponse:
+    image_bytes = await _read_image_bytes(image)
+    form = DeclaredPolicyForm(
+        declared_plate=declared_plate,
+        declared_usage=declared_usage,
+        declared_model_year=declared_model_year,
+        declared_vehicle_type=declared_vehicle_type,
+        declared_discount_years=declared_discount_years,
+        declared_discount_percent=declared_discount_percent,
+        has_previous_policy_transfer=has_previous_policy_transfer,
+    )
+
+    try:
+        return await run_audit(image_bytes, form)
+    except (UnidentifiedImageError, OSError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="VLM extraction timed out.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail=f"VLM service error: {exc}") from exc
