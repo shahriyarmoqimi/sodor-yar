@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from synthetic_data.card_renderer import render_vehicle_card, resolve_font_path
+from app.core.card_renderer import render_vehicle_card, resolve_font_path
 
 BASE_DIR = Path(__file__).resolve().parent
 CARDS_DIR = BASE_DIR / "cards"

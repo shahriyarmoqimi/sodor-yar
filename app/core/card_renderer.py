@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +8,10 @@ import arabic_reshaper
 from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
-FONTS_DIR = Path(__file__).resolve().parent / "fonts"
+from app.core.normalizer import normalize_plate_value
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+FONTS_DIR = ROOT_DIR / "synthetic_data" / "fonts"
 HAS_RAQM = features.check("raqm")
 
 
@@ -56,10 +60,20 @@ def _draw_fa_text(
         draw.text(xy, shaped, fill=fill, font=font, anchor=anchor)
 
 
-def _draw_plate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, plate: dict[str, str]) -> None:
-    letter = plate["letter"]
-    # Taxi (ت), public (ع), and agricultural (ک) plates use a yellow background in Iran
-    bg_color = (245, 200, 35) if letter in {"ت", "ع", "ک"} else (255, 255, 255)
+def _draw_plate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, plate_raw: dict[str, Any]) -> None:
+    plate = normalize_plate_value(plate_raw)
+    letter = plate.letter or "ب"
+    two_digits = plate.two_digits or "00"
+    three_digits = plate.three_digits or "000"
+    iran_code = plate.iran_code or "00"
+
+    # Official Iranian plate colors: yellow for ت/ع/ک, red for الف, white for personal
+    if letter in {"ت", "ع", "ک"}:
+        bg_color, fg_color = (245, 200, 35), (15, 15, 15)
+    elif letter == "الف":
+        bg_color, fg_color = (190, 30, 45), (255, 255, 255)
+    else:
+        bg_color, fg_color = (255, 255, 255), (15, 15, 15)
 
     draw.rounded_rectangle([x, y, x + w, y + h], radius=8, fill=bg_color, outline=(25, 25, 25), width=3)
 
@@ -79,17 +93,17 @@ def _draw_plate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, plate
     main_w = iran_x - main_left
     cy = y + h // 2
 
-    draw.text((main_left + main_w * 0.18, cy), plate["two_digits"], fill=(15, 15, 15), font=num_font, anchor="mm")
-    _draw_fa_text(draw, (main_left + main_w * 0.44, cy), letter, fill=(15, 15, 15), font=num_font, anchor="mm")
-    draw.text((main_left + main_w * 0.76, cy), plate["three_digits"], fill=(15, 15, 15), font=num_font, anchor="mm")
+    draw.text((main_left + main_w * 0.18, cy), two_digits, fill=fg_color, font=num_font, anchor="mm")
+    _draw_fa_text(draw, (main_left + main_w * 0.44, cy), letter, fill=fg_color, font=num_font, anchor="mm")
+    draw.text((main_left + main_w * 0.76, cy), three_digits, fill=fg_color, font=num_font, anchor="mm")
 
     iran_cx = iran_x + (x + w - iran_x) // 2
-    _draw_fa_text(draw, (iran_cx, y + 18), "ایران", fill=(15, 15, 15), font=small_font, anchor="mm")
-    draw.text((iran_cx, y + h - 22), plate["iran_code"], fill=(15, 15, 15), font=num_font, anchor="mm")
+    _draw_fa_text(draw, (iran_cx, y + 18), "ایران", fill=fg_color, font=small_font, anchor="mm")
+    draw.text((iran_cx, y + h - 22), iran_code, fill=fg_color, font=num_font, anchor="mm")
 
 
-def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str, Any] | None = None) -> None:
-    """Render a synthetic Iranian vehicle registration card image with optional degradation effects."""
+def render_vehicle_card_bytes(card: dict[str, Any], effects: dict[str, Any] | None = None) -> bytes:
+    """Render a synthetic Iranian vehicle registration card and return JPEG bytes."""
     effects = effects or {}
     width, height = 1000, 630
     img = Image.new("RGB", (width, height), color=(244, 247, 251))
@@ -109,12 +123,12 @@ def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str,
     _draw_fa_text(draw, (width - 45, 48), "کارت مشخصات خودرو (نمونه آزمایشی)", fill=(255, 255, 255), font=title_font, anchor="rm")
     draw.text((45, 58), "SYNTHETIC TEST CARD - NO REAL PII", fill=(210, 228, 250), font=sub_font, anchor="lm")
 
-    _draw_plate(draw, x=48, y=132, w=390, h=86, plate=card["plate"])
+    _draw_plate(draw, x=48, y=132, w=390, h=86, plate_raw=card["plate"])
 
     rows_right = [
         ("نوع خودرو:", card["vehicle_type"]),
         ("سیستم / تیپ:", card["brand_model"]),
-        ("کاربری:", card["usage"] or "نامشخص"),
+        ("کاربری:", card.get("usage") or "نامشخص"),
         ("مدل (سال ساخت):", str(card["model_year"])),
         ("رنگ:", card["color"]),
     ]
@@ -149,5 +163,12 @@ def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str,
         overlay = Image.new("RGB", img.size, (255, 255, 255))
         img = Image.blend(img, overlay, alpha=0.42)
 
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=92)
+    return buf.getvalue()
+
+
+def render_vehicle_card(card: dict[str, Any], out_path: Path, effects: dict[str, Any] | None = None) -> None:
+    """Render a synthetic vehicle card and save it to disk."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path, format="JPEG", quality=92)
+    out_path.write_bytes(render_vehicle_card_bytes(card, effects=effects))
