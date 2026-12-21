@@ -1,0 +1,111 @@
+import io
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import app.api.main as api_main
+import app.core.pipeline as pipeline_mod
+
+client = TestClient(api_main.app)
+
+
+def _dummy_jpeg_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (320, 200), color=(255, 255, 255)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_health_endpoint(monkeypatch):
+    async def _fake_health():
+        return {
+            "reachable": True,
+            "configured_model": "qwen2.5vl:7b",
+            "model_available": True,
+            "installed_models": ["qwen2.5vl:7b"],
+        }
+
+    monkeypatch.setattr(api_main, "check_ollama_health", _fake_health)
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["ollama"]["model_available"] is True
+
+
+def test_extract_endpoint_returns_normalized_card(monkeypatch):
+    async def _fake_extract(_b64: str):
+        return (
+            {
+                "is_readable": True,
+                "plate": {"two_digits": "۴۴", "letter": "ت", "three_digits": "۲۱۰", "iran_code": "۱۱"},
+                "vehicle_type": "سواری",
+                "brand_model": "سمند سورن",
+                "usage": "تاکسی",
+                "model_year": 1400,
+                "color": "زرد",
+                "vin": "NAZ91123456789034",
+            },
+            15.0,
+        )
+
+    monkeypatch.setattr(pipeline_mod, "extract_card_raw", _fake_extract)
+    resp = client.post(
+        "/v1/extract",
+        files={"image": ("card.jpg", _dummy_jpeg_bytes(), "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["extracted_card"]["usage"] == "taxi"
+    assert body["extracted_card"]["plate"]["letter"] == "ت"
+    assert body["timing"]["vlm_ms"] == 15.0
+
+
+def test_audit_endpoint_detects_discrepancy(monkeypatch):
+    async def _fake_extract(_b64: str):
+        return (
+            {
+                "is_readable": True,
+                "plate": {"two_digits": "44", "letter": "ت", "three_digits": "210", "iran_code": "11"},
+                "vehicle_type": "سواری",
+                "usage": "تاکسی",
+                "model_year": 1400,
+                "vin": "NAZ91123456789034",
+            },
+            20.0,
+        )
+
+    monkeypatch.setattr(pipeline_mod, "extract_card_raw", _fake_extract)
+    resp = client.post(
+        "/v1/audit",
+        files={"image": ("card.jpg", _dummy_jpeg_bytes(), "image/jpeg")},
+        data={
+            "declared_plate": "44 ت 210 ایران 11",
+            "declared_usage": "شخصی",
+            "declared_model_year": "1400",
+            "declared_vehicle_type": "سواری",
+            "declared_discount_years": "2",
+            "declared_discount_percent": "10",
+            "has_previous_policy_transfer": "false",
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["verdict"] == "REJECT"
+    codes = {d["code"] for d in body["discrepancies"]}
+    assert {"ERR_USAGE_MISMATCH", "ERR_PLATE_USAGE_CONFLICT"} <= codes
+
+
+def test_audit_endpoint_rejects_corrupted_image():
+    resp = client.post(
+        "/v1/audit",
+        files={"image": ("bad.txt", b"not-a-valid-image", "text/plain")},
+        data={
+            "declared_plate": "12 ب 345 ایران 66",
+            "declared_usage": "شخصی",
+            "declared_model_year": "1401",
+            "declared_vehicle_type": "سواری",
+            "declared_discount_years": "2",
+            "declared_discount_percent": "10",
+        },
+    )
+    assert resp.status_code == 400
