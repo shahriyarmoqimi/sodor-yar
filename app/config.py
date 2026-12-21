@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     vlm_model: str = "qwen2.5vl:7b"
     ollama_keep_alive: str = "15m"
-    vlm_timeout_seconds: float = 30.0
+    vlm_timeout_seconds: float = 120.0
 
     max_image_width: int = 840
     jpeg_quality: int = 85
