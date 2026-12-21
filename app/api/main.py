@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 
 from app.config import settings
@@ -18,6 +21,8 @@ from app.schemas import (
     PlateParts,
 )
 
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
 app = FastAPI(
     title="Sodor-Yar Pre-Issuance Audit API",
     description=(
@@ -26,6 +31,13 @@ app = FastAPI(
     ),
     version="0.1.0",
 )
+
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def serve_web_app() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
 
 
 async def _read_image_bytes(upload: UploadFile) -> bytes:

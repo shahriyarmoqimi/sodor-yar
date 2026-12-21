@@ -144,3 +144,12 @@ def test_generate_card_rejects_incomplete_plate():
         json={"plate": {"two_digits": "1", "letter": "ب", "three_digits": "345", "iran_code": "66"}},
     )
     assert resp.status_code == 400
+
+
+def test_root_serves_web_ui_and_static_assets():
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "Sodor-Yar" in resp.text
+
+    css_resp = client.get("/static/styles.css")
+    assert css_resp.status_code == 200
