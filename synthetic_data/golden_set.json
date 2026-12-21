@@ -20,7 +20,12 @@
       "chassis_number": "NAZ84123456789012"
     },
     "declared_form": {
-      "declared_plate": "12 ب 345 ایران 66",
+      "declared_plate": {
+        "two_digits": "12",
+        "letter": "ب",
+        "three_digits": "345",
+        "iran_code": "66"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1401,
       "declared_vehicle_type": "سواری",
@@ -52,7 +57,12 @@
       "chassis_number": "NAZ91123456789034"
     },
     "declared_form": {
-      "declared_plate": "44 ت 210 ایران 11",
+      "declared_plate": {
+        "two_digits": "44",
+        "letter": "ت",
+        "three_digits": "210",
+        "iran_code": "11"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1400,
       "declared_vehicle_type": "سواری",
@@ -87,7 +97,12 @@
       "chassis_number": "NAZ77123456789056"
     },
     "declared_form": {
-      "declared_plate": "22 ع 555 ایران 77",
+      "declared_plate": {
+        "two_digits": "22",
+        "letter": "ع",
+        "three_digits": "555",
+        "iran_code": "77"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1399,
       "declared_vehicle_type": "سواری",
@@ -121,7 +136,12 @@
       "chassis_number": "NAZ44123456789078"
     },
     "declared_form": {
-      "declared_plate": "31 ب 712 ایران 10",
+      "declared_plate": {
+        "two_digits": "31",
+        "letter": "ب",
+        "three_digits": "712",
+        "iran_code": "10"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1404,
       "declared_vehicle_type": "سواری",
@@ -155,7 +175,12 @@
       "chassis_number": "NAZ55123456789090"
     },
     "declared_form": {
-      "declared_plate": "51 ب 812 ایران 20",
+      "declared_plate": {
+        "two_digits": "51",
+        "letter": "ب",
+        "three_digits": "812",
+        "iran_code": "20"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1404,
       "declared_vehicle_type": "سواری",
@@ -189,7 +214,12 @@
       "chassis_number": "NAS66123456789011"
     },
     "declared_form": {
-      "declared_plate": "98 ب 765 ایران 11",
+      "declared_plate": {
+        "two_digits": "98",
+        "letter": "ب",
+        "three_digits": "765",
+        "iran_code": "11"
+      },
       "declared_usage": "باری",
       "declared_model_year": 1398,
       "declared_vehicle_type": "سواری",
@@ -224,7 +254,12 @@
       "chassis_number": "NAS33123456789022"
     },
     "declared_form": {
-      "declared_plate": "63 س 901 ایران 33",
+      "declared_plate": {
+        "two_digits": "63",
+        "letter": "س",
+        "three_digits": "901",
+        "iran_code": "33"
+      },
       "declared_usage": "شخصی",
       "declared_model_year": 1402,
       "declared_vehicle_type": "سواری",
