@@ -115,3 +115,32 @@ def test_audit_endpoint_rejects_corrupted_image():
         },
     )
     assert resp.status_code == 400
+
+
+def test_generate_card_endpoint_returns_jpeg():
+    resp = client.post(
+        "/v1/generate-card",
+        json={
+            "plate": {"two_digits": "12", "letter": "ب", "three_digits": "345", "iran_code": "66"},
+            "vehicle_type": "سواری",
+            "brand_model": "پژو ۲۰۷",
+            "usage": "شخصی",
+            "model_year": 1401,
+            "color": "سفید",
+            "vin": "NAZ84123456789012",
+            "engine_number": "12401987654",
+            "chassis_number": "NAZ84123456789012",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "image/jpeg"
+    img = Image.open(io.BytesIO(resp.content))
+    assert img.size == (1000, 630)
+
+
+def test_generate_card_rejects_incomplete_plate():
+    resp = client.post(
+        "/v1/generate-card",
+        json={"plate": {"two_digits": "1", "letter": "ب", "three_digits": "345", "iran_code": "66"}},
+    )
+    assert resp.status_code == 400

@@ -2,12 +2,21 @@ from __future__ import annotations
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from PIL import UnidentifiedImageError
 
 from app.config import settings
+from app.core.card_renderer import render_vehicle_card_bytes
+from app.core.normalizer import normalize_plate_value
 from app.core.pipeline import extract_only, run_audit
 from app.core.vlm_extractor import check_ollama_health
-from app.schemas import AuditResponse, DeclaredPolicyForm, ExtractResponse, PlateParts
+from app.schemas import (
+    AuditResponse,
+    CardGenerateRequest,
+    DeclaredPolicyForm,
+    ExtractResponse,
+    PlateParts,
+)
 
 app = FastAPI(
     title="Sodor-Yar Pre-Issuance Audit API",
@@ -36,6 +45,34 @@ async def health() -> dict:
         "current_jalali_year": settings.current_jalali_year,
         "ollama": ollama_status,
     }
+
+
+@app.post("/v1/generate-card", tags=["generator"])
+async def generate_vehicle_card(payload: CardGenerateRequest) -> Response:
+    normalized_plate = normalize_plate_value(payload.plate)
+    if not normalized_plate.is_complete():
+        raise HTTPException(
+            status_code=400,
+            detail="Plate must include 2 left digits, 1 Persian letter, 3 middle digits, and a 2-digit Iran code.",
+        )
+
+    card_dict = {
+        "plate": normalized_plate.model_dump(),
+        "vehicle_type": payload.vehicle_type,
+        "brand_model": payload.brand_model,
+        "usage": payload.usage,
+        "model_year": payload.model_year,
+        "color": payload.color,
+        "vin": payload.vin.strip().upper(),
+        "engine_number": payload.engine_number.strip(),
+        "chassis_number": payload.chassis_number.strip().upper(),
+    }
+    effects = {
+        "occlude_usage": payload.occlude_usage,
+        "heavy_blur": payload.heavy_blur,
+    }
+    jpeg_bytes = render_vehicle_card_bytes(card_dict, effects=effects)
+    return Response(content=jpeg_bytes, media_type="image/jpeg")
 
 
 @app.post("/v1/extract", response_model=ExtractResponse, tags=["audit"])

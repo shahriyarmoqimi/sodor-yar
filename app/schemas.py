@@ -78,3 +78,17 @@ class AuditResponse(BaseModel):
 class ExtractResponse(BaseModel):
     extracted_card: ExtractedVehicleCard
     timing: TimingBreakdown = Field(default_factory=TimingBreakdown)
+
+
+class CardGenerateRequest(BaseModel):
+    plate: PlateParts
+    vehicle_type: str = "سواری"
+    brand_model: str = "پژو ۲۰۷"
+    usage: str | None = "شخصی"
+    model_year: int = Field(1401, ge=1350, le=1420)
+    color: str = "سفید"
+    vin: str = "NAZ84123456789012"
+    engine_number: str = "12401987654"
+    chassis_number: str = "NAZ84123456789012"
+    occlude_usage: bool = False
+    heavy_blur: bool = False
