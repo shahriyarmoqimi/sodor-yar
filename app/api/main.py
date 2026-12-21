@@ -7,7 +7,7 @@ from PIL import UnidentifiedImageError
 from app.config import settings
 from app.core.pipeline import extract_only, run_audit
 from app.core.vlm_extractor import check_ollama_health
-from app.schemas import AuditResponse, DeclaredPolicyForm, ExtractResponse
+from app.schemas import AuditResponse, DeclaredPolicyForm, ExtractResponse, PlateParts
 
 app = FastAPI(
     title="Sodor-Yar Pre-Issuance Audit API",
@@ -58,7 +58,10 @@ async def extract_vehicle_card(
 @app.post("/v1/audit", response_model=AuditResponse, tags=["audit"])
 async def audit_pre_issuance(
     image: UploadFile = File(..., description="Iranian vehicle registration card image (JPEG/PNG)."),
-    declared_plate: str = Form(..., description="License plate declared by applicant (e.g. '12 ب 345 ایران 66')."),
+    declared_plate_two_digits: str = Form(..., description="Left 2 digits of the plate (e.g. '12')."),
+    declared_plate_letter: str = Form(..., description="Single Persian plate letter (e.g. 'ب', 'ت', 'ع')."),
+    declared_plate_three_digits: str = Form(..., description="Middle 3 digits of the plate (e.g. '345')."),
+    declared_plate_iran_code: str = Form(..., description="Right 2-digit Iran region code (e.g. '66')."),
     declared_usage: str = Form(..., description="Vehicle usage declared by applicant (e.g. 'شخصی' or 'personal')."),
     declared_model_year: int = Form(..., description="4-digit Jalali model year declared by applicant."),
     declared_vehicle_type: str = Form(..., description="Vehicle type declared by applicant (e.g. 'سواری' or 'sedan')."),
@@ -71,7 +74,12 @@ async def audit_pre_issuance(
 ) -> AuditResponse:
     image_bytes = await _read_image_bytes(image)
     form = DeclaredPolicyForm(
-        declared_plate=declared_plate,
+        declared_plate=PlateParts(
+            two_digits=declared_plate_two_digits,
+            letter=declared_plate_letter,
+            three_digits=declared_plate_three_digits,
+            iran_code=declared_plate_iran_code,
+        ),
         declared_usage=declared_usage,
         declared_model_year=declared_model_year,
         declared_vehicle_type=declared_vehicle_type,

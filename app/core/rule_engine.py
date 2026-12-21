@@ -6,9 +6,9 @@ from app.config import settings
 from app.core.messages import get_discrepancy_message
 from app.core.normalizer import (
     classify_plate_letter,
+    normalize_plate_value,
     normalize_usage,
     normalize_vehicle_type,
-    parse_plate_string,
 )
 from app.schemas import (
     DeclaredPolicyForm,
@@ -74,7 +74,7 @@ def evaluate_pre_issuance(
 
     declared_usage = normalize_usage(form.declared_usage)
     declared_vehicle_type = normalize_vehicle_type(form.declared_vehicle_type)
-    declared_plate = parse_plate_string(form.declared_plate)
+    declared_plate = normalize_plate_value(form.declared_plate)
 
     # Rule 2: License Plate Verification
     if not card.plate.is_complete():
@@ -84,7 +84,7 @@ def evaluate_pre_issuance(
                 "HIGH",
                 "plate",
                 card_value=None,
-                declared_value=declared_plate.format_display() or form.declared_plate,
+                declared_value=declared_plate.format_display() or form.declared_plate.format_raw(),
             )
         )
     elif not declared_plate.is_complete():
@@ -94,7 +94,7 @@ def evaluate_pre_issuance(
                 "HIGH",
                 "plate",
                 card_value=card.plate.format_display(),
-                declared_value=form.declared_plate,
+                declared_value=form.declared_plate.format_raw(),
             )
         )
     elif card.plate.as_tuple() != declared_plate.as_tuple():

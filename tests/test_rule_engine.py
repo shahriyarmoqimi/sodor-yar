@@ -11,6 +11,10 @@ def _codes(discrepancies) -> set[str]:
     return {d.code for d in discrepancies}
 
 
+def _plate(two: str, letter: str, three: str, iran: str) -> PlateParts:
+    return PlateParts(two_digits=two, letter=letter, three_digits=three, iran_code=iran)
+
+
 def test_case_01_clean_pass():
     card = normalize_extracted_card(
         {
@@ -24,7 +28,7 @@ def test_case_01_clean_pass():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="12 ب 345 ايران 66",
+        declared_plate=_plate("۱۲", "ب", "۳۴۵", "۶۶"),
         declared_usage="شخصی",
         declared_model_year=1401,
         declared_vehicle_type="سواری",
@@ -46,7 +50,7 @@ def test_case_02_taxi_usage_reject():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="44 ت 210 ایران 11",
+        declared_plate=_plate("44", "ت", "210", "11"),
         declared_usage="شخصی",
         declared_model_year=1400,
         declared_vehicle_type="سواری",
@@ -72,7 +76,7 @@ def test_case_03_hidden_public_plate_reject():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="22 ع 555 ایران 77",
+        declared_plate=_plate("22", "ع", "555", "77"),
         declared_usage="شخصی",
         declared_model_year=1399,
         declared_vehicle_type="سواری",
@@ -97,7 +101,7 @@ def test_case_04_impossible_discount_reject():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="31 ب 712 ایران 10",
+        declared_plate=_plate("31", "ب", "712", "10"),
         declared_usage="شخصی",
         declared_model_year=1404,
         declared_vehicle_type="سواری",
@@ -120,7 +124,7 @@ def test_case_05_transfer_hitl_flag():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="51 ب 812 ایران 20",
+        declared_plate=_plate("51", "ب", "812", "20"),
         declared_usage="شخصی",
         declared_model_year=1404,
         declared_vehicle_type="سواری",
@@ -143,7 +147,7 @@ def test_case_06_plate_and_class_reject():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="98 ب 765 ایران 11",
+        declared_plate=_plate("98", "ب", "765", "11"),
         declared_usage="باری",
         declared_model_year=1398,
         declared_vehicle_type="سواری",
@@ -158,7 +162,7 @@ def test_case_06_plate_and_class_reject():
 def test_case_07_blurry_card_flag():
     card = ExtractedVehicleCard(is_readable=False)
     form = DeclaredPolicyForm(
-        declared_plate="12 ب 345 ایران 66",
+        declared_plate=_plate("12", "ب", "345", "66"),
         declared_usage="شخصی",
         declared_model_year=1401,
         declared_vehicle_type="سواری",
@@ -187,7 +191,7 @@ def test_edge_cases_plate_normalization_and_secondary_rules():
         }
     )
     form = DeclaredPolicyForm(
-        declared_plate="12 ب 345 ایران 66",
+        declared_plate=_plate("1", "ب", "345", "66"),  # invalid 1-digit box
         declared_usage="شخصی",
         declared_model_year=1402,
         declared_vehicle_type="سواری",
@@ -196,5 +200,10 @@ def test_edge_cases_plate_normalization_and_secondary_rules():
     )
     verdict, issues = evaluate_pre_issuance(card, form, current_jalali_year=1405)
     assert verdict == "FLAG_FOR_REVIEW"
-    assert {"ERR_YEAR_MISMATCH", "ERR_DISCOUNT_PERCENT_TABLE", "ERR_VIN_FORMAT"} <= _codes(issues)
+    assert {
+        "ERR_DECLARED_PLATE_FORMAT",
+        "ERR_YEAR_MISMATCH",
+        "ERR_DISCOUNT_PERCENT_TABLE",
+        "ERR_VIN_FORMAT",
+    } <= _codes(issues)
     assert all(i.message.isascii() for i in issues)

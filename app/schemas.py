@@ -25,6 +25,9 @@ class PlateParts(BaseModel):
             return None
         return f"{self.two_digits}-{self.letter}-{self.three_digits}-IR{self.iran_code}"
 
+    def format_raw(self) -> str:
+        return f"{self.two_digits or ''}-{self.letter or ''}-{self.three_digits or ''}-IR{self.iran_code or ''}"
+
 
 class ExtractedVehicleCard(BaseModel):
     is_readable: bool = True
@@ -40,7 +43,7 @@ class ExtractedVehicleCard(BaseModel):
 
 
 class DeclaredPolicyForm(BaseModel):
-    declared_plate: str
+    declared_plate: PlateParts
     declared_usage: str
     declared_model_year: int
     declared_vehicle_type: str

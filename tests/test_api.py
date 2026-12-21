@@ -79,7 +79,10 @@ def test_audit_endpoint_detects_discrepancy(monkeypatch):
         "/v1/audit",
         files={"image": ("card.jpg", _dummy_jpeg_bytes(), "image/jpeg")},
         data={
-            "declared_plate": "44 ت 210 ایران 11",
+            "declared_plate_two_digits": "44",
+            "declared_plate_letter": "ت",
+            "declared_plate_three_digits": "210",
+            "declared_plate_iran_code": "11",
             "declared_usage": "شخصی",
             "declared_model_year": "1400",
             "declared_vehicle_type": "سواری",
@@ -100,7 +103,10 @@ def test_audit_endpoint_rejects_corrupted_image():
         "/v1/audit",
         files={"image": ("bad.txt", b"not-a-valid-image", "text/plain")},
         data={
-            "declared_plate": "12 ب 345 ایران 66",
+            "declared_plate_two_digits": "12",
+            "declared_plate_letter": "ب",
+            "declared_plate_three_digits": "345",
+            "declared_plate_iran_code": "66",
             "declared_usage": "شخصی",
             "declared_model_year": "1401",
             "declared_vehicle_type": "سواری",
