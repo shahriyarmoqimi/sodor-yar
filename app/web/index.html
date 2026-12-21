@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sodor-Yar — Pre-Issuance Motor Audit</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">SY</div>
+        <div>
+          <div class="brand-title">Sodor-Yar</div>
+          <div class="brand-sub">Offline Motor Insurance Audit</div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Workspace sections">
+        <button class="tab active" data-tab="generator" role="tab" aria-selected="true">Card Generator</button>
+        <button class="tab" data-tab="extract" role="tab" aria-selected="false">Extract</button>
+        <button class="tab" data-tab="audit" role="tab" aria-selected="false">Audit</button>
+      </nav>
+
+      <div id="health-pill" class="health-pill checking" title="Local Ollama VLM status">
+        <span class="dot"></span>
+        <span id="health-text">Checking GPU...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: CARD GENERATOR -->
+    <section id="panel-generator" class="panel active">
+      <div class="section-head">
+        <div>
+          <h1>Synthetic Vehicle Card Generator</h1>
+          <p>Create realistic Iranian vehicle registration cards for testing extraction and audit rules.</p>
+        </div>
+        <div class="presets">
+          <span class="presets-label">Presets:</span>
+          <button type="button" class="chip" data-preset="clean">Clean Sedan</button>
+          <button type="button" class="chip" data-preset="taxi">Taxi</button>
+          <button type="button" class="chip" data-preset="public">Occluded Public</button>
+          <button type="button" class="chip" data-preset="blur">Blurry Card</button>
+        </div>
+      </div>
+
+      <div class="grid-two">
+        <form id="gen-form" class="card form-card">
+          <div class="field">
+            <label>License Plate</label>
+            <div class="plate-widget plate-white" id="gen-plate-widget">
+              <div class="plate-ir"><span>IR</span></div>
+              <input id="gen-p-two" class="plate-box" type="text" maxlength="2" value="12" placeholder="12" required />
+              <select id="gen-p-letter" class="plate-box plate-letter" aria-label="Plate letter"></select>
+              <input id="gen-p-three" class="plate-box plate-three" type="text" maxlength="3" value="345" placeholder="345" required />
+              <div class="plate-region">
+                <span class="plate-region-label">ایران</span>
+                <input id="gen-p-iran" class="plate-box plate-iran" type="text" maxlength="2" value="66" placeholder="66" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-type">Vehicle Type</label>
+              <select id="gen-type">
+                <option value="سواری">Sedan (سواری)</option>
+                <option value="وانت">Pickup (وانت)</option>
+                <option value="کامیون">Truck (کامیون)</option>
+                <option value="اتوبوس">Bus (اتوبوس)</option>
+                <option value="موتورسیکلت">Motorcycle (موتورسیکلت)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gen-usage">Usage</label>
+              <select id="gen-usage">
+                <option value="شخصی">Personal (شخصی)</option>
+                <option value="تاکسی">Taxi (تاکسی)</option>
+                <option value="عمومی">Public (عمومی)</option>
+                <option value="باری">Cargo (باری)</option>
+                <option value="کشاورزی">Agricultural (کشاورزی)</option>
+                <option value="دولتی">Government (دولتی)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-brand">Brand &amp; Model (Persian)</label>
+              <input id="gen-brand" type="text" value="پژو ۲۰۷" required />
+            </div>
+            <div class="field">
+              <label for="gen-color">Color (Persian)</label>
+              <input id="gen-color" type="text" value="سفید" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-year">Model Year (Jalali)</label>
+              <input id="gen-year" type="number" min="1350" max="1420" value="1401" required />
+            </div>
+            <div class="field">
+              <label for="gen-vin">VIN (17 chars)</label>
+              <input id="gen-vin" type="text" value="NAZ84123456789012" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-engine">Engine Number</label>
+              <input id="gen-engine" type="text" value="12401987654" required />
+            </div>
+            <div class="field">
+              <label for="gen-chassis">Chassis Number</label>
+              <input id="gen-chassis" type="text" value="NAZ84123456789012" required />
+            </div>
+          </div>
+
+          <div class="toggles">
+            <label class="toggle">
+              <input id="gen-occlude" type="checkbox" />
+              <span>Occlude usage field (tests plate-letter fallback)</span>
+            </label>
+            <label class="toggle">
+              <input id="gen-blur" type="checkbox" />
+              <span>Heavy blur &amp; glare (tests readability gate)</span>
+            </label>
+          </div>
+
+          <button type="submit" id="gen-submit" class="btn btn-primary">Generate Card Image</button>
+          <div id="gen-error" class="alert alert-error hidden"></div>
+        </form>
+
+        <div class="card preview-card">
+          <div class="card-header-row">
+            <h2>Generated Card Preview</h2>
+            <span id="gen-badge" class="badge badge-neutral">Ready</span>
+          </div>
+
+          <div id="gen-preview-empty" class="empty-state">
+            Fill in the details and click <strong>Generate Card Image</strong> to render a synthetic vehicle card.
+          </div>
+
+          <div id="gen-preview-wrap" class="hidden">
+            <img id="gen-preview-img" class="card-preview-img" alt="Generated vehicle card" />
+            <div class="action-bar">
+              <a id="gen-download" class="btn btn-secondary" download="vehicle-card.jpg">Download JPG</a>
+              <button type="button" id="gen-to-extract" class="btn btn-ghost">Send to Extract</button>
+              <button type="button" id="gen-to-audit" class="btn btn-primary">Send to Audit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXTRACT -->
+    <section id="panel-extract" class="panel">
+      <div class="section-head">
+        <div>
+          <h1>Card Field Extraction</h1>
+          <p>Upload a vehicle registration card to extract normalized fields using local Qwen2.5-VL.</p>
+        </div>
+      </div>
+
+      <div class="grid-two">
+        <div class="card">
+          <div id="ext-dropzone" class="dropzone" tabindex="0">
+            <input id="ext-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <div id="ext-drop-placeholder" class="dropzone-placeholder">
+              <div class="drop-icon">+</div>
+              <strong>Drop vehicle card image here</strong>
+              <span>or click to browse (JPEG, PNG)</span>
+            </div>
+            <img id="ext-thumb" class="dropzone-thumb hidden" alt="Selected vehicle card" />
+          </div>
+          <div id="ext-filename" class="file-meta hidden"></div>
+
+          <button type="button" id="ext-submit" class="btn btn-primary full-width" disabled>Extract Card Fields</button>
+          <div id="ext-error" class="alert alert-error hidden"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Extracted Vehicle Profile</h2>
+            <span id="ext-status-badge" class="badge badge-neutral">Waiting</span>
+          </div>
+
+          <div id="ext-empty" class="empty-state">
+            Upload a card image and run extraction to inspect the structured vehicle record.
+          </div>
+
+          <div id="ext-loading" class="loading-box hidden">
+            <div class="spinner"></div>
+            <div>
+              <strong>Running local VLM extraction...</strong>
+              <p>Processing on GPU via Ollama. First cold start may take ~40s; warm runs take ~3–4s.</p>
+            </div>
+          </div>
+
+          <div id="ext-result" class="hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUDIT -->
+    <section id="panel-audit" class="panel">
+      <div class="section-head">
+        <div>
+          <h1>Pre-Issuance Policy Audit</h1>
+          <p>Cross-check the physical vehicle card against the applicant's declared policy form.</p>
+        </div>
+      </div>
+
+      <div class="grid-audit">
+        <form id="aud-form" class="card form-card">
+          <h2>1. Vehicle Card Image</h2>
+          <div id="aud-dropzone" class="dropzone dropzone-compact" tabindex="0">
+            <input id="aud-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <div id="aud-drop-placeholder" class="dropzone-placeholder">
+              <div class="drop-icon">+</div>
+              <strong>Drop card image or click to upload</strong>
+            </div>
+            <img id="aud-thumb" class="dropzone-thumb hidden" alt="Audit vehicle card" />
+          </div>
+          <div id="aud-filename" class="file-meta hidden"></div>
+
+          <hr class="divider" />
+          <h2>2. Applicant Declared Form</h2>
+
+          <div class="field">
+            <label>Declared License Plate</label>
+            <div class="plate-widget plate-white" id="aud-plate-widget">
+              <div class="plate-ir"><span>IR</span></div>
+              <input id="aud-p-two" class="plate-box" type="text" maxlength="2" value="12" placeholder="12" required />
+              <select id="aud-p-letter" class="plate-box plate-letter" aria-label="Declared plate letter"></select>
+              <input id="aud-p-three" class="plate-box plate-three" type="text" maxlength="3" value="345" placeholder="345" required />
+              <div class="plate-region">
+                <span class="plate-region-label">ایران</span>
+                <input id="aud-p-iran" class="plate-box plate-iran" type="text" maxlength="2" value="66" placeholder="66" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="aud-type">Declared Vehicle Type</label>
+              <select id="aud-type">
+                <option value="sedan">Sedan</option>
+                <option value="pickup">Pickup</option>
+                <option value="truck">Truck</option>
+                <option value="bus">Bus</option>
+                <option value="motorcycle">Motorcycle</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="aud-usage">Declared Usage</label>
+              <select id="aud-usage">
+                <option value="personal">Personal</option>
+                <option value="taxi">Taxi</option>
+                <option value="public">Public</option>
+                <option value="cargo">Cargo</option>
+                <option value="agricultural">Agricultural</option>
+                <option value="government">Government</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row three-col">
+            <div class="field">
+              <label for="aud-year">Model Year</label>
+              <input id="aud-year" type="number" min="1350" max="1420" value="1401" required />
+            </div>
+            <div class="field">
+              <label for="aud-disc-years">Discount Years</label>
+              <input id="aud-disc-years" type="number" min="0" max="30" value="3" required />
+            </div>
+            <div class="field">
+              <label for="aud-disc-pct">Discount (%)</label>
+              <input id="aud-disc-pct" type="number" min="0" max="100" value="15" required />
+            </div>
+          </div>
+
+          <label class="toggle">
+            <input id="aud-transfer" type="checkbox" />
+            <span>Applicant claims discount transfer from a previous policy</span>
+          </label>
+
+          <button type="submit" id="aud-submit" class="btn btn-primary full-width" disabled>Run Pre-Issuance Audit</button>
+          <div id="aud-error" class="alert alert-error hidden"></div>
+        </form>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Audit Verdict &amp; Findings</h2>
+            <span id="aud-status-badge" class="badge badge-neutral">Waiting</span>
+          </div>
+
+          <div id="aud-empty" class="empty-state">
+            Upload a card image, complete the applicant form, and click <strong>Run Pre-Issuance Audit</strong>.
+          </div>
+
+          <div id="aud-loading" class="loading-box hidden">
+            <div class="spinner"></div>
+            <div>
+              <strong>Auditing card against declared policy...</strong>
+              <p>Extracting card fields on GPU and running the 9 deterministic rules.</p>
+            </div>
+          </div>
+
+          <div id="aud-result" class="hidden"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
