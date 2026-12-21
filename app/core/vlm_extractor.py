@@ -46,19 +46,23 @@ CARD_EXTRACTION_SCHEMA: dict[str, Any] = {
 }
 
 EXTRACTION_PROMPT = (
-    "Extract structured fields from this Iranian vehicle registration card (کارت مشخصات خودرو) "
+    "Extract all visible fields from this Iranian vehicle registration card (کارت مشخصات خودرو) "
     "strictly according to the JSON schema.\n"
+    "Field extraction guide (each Persian label has its printed value directly to its left):\n"
+    "- plate: read LEFT to RIGHT -> two_digits (2 digits), letter (single Persian letter like ب, ت, ع, ج, س, ک, الف), "
+    "three_digits (3 digits), iran_code (2 digits inside the right-side ایران box).\n"
+    "- vehicle_type: exact printed word next to «نوع خودرو:» (e.g. سواری, وانت).\n"
+    "- brand_model: exact printed text next to «سیستم / تیپ:».\n"
+    "- usage: exact printed word next to «کاربری:» (e.g. شخصی, تاکسی, عمومی, باری). "
+    "Read it whenever it is printed and legible; return null ONLY if the value area next to «کاربری:» "
+    "is visually occluded, blurred, smudged, or blank (never guess usage from plate color or letter).\n"
+    "- model_year: 4-digit Jalali year next to «مدل (سال ساخت):».\n"
+    "- color: exact printed word next to «رنگ:».\n"
+    "- vin, engine_number, chassis_number: exact alphanumeric values from the bottom technical strip.\n"
     "Rules:\n"
-    "1) Read the Iranian license plate from LEFT to RIGHT: "
-    "two_digits (left 2 digits), letter (single Persian letter such as ب, ت, ع, ج, س, ک, الف), "
-    "three_digits (3 digits right of the letter), and iran_code (2 digits in the right-side ایران box).\n"
-    "2) Use ASCII digits (0-9) for all numbers and model_year (4-digit Jalali year like 1401). "
-    "Keep Persian text fields (plate.letter, vehicle_type, brand_model, usage, color) in Persian.\n"
-    "3) If a specific field (such as usage / کاربری) is covered, smudged, or missing, return null for it. "
-    "NEVER infer usage from the plate color or letter.\n"
-    "4) If the entire image is too blurry or overexposed to read the license plate and model year reliably, "
-    "set is_readable=false and return null for unreadable fields.\n"
-    "5) Return valid JSON only."
+    "1) Use ASCII digits (0-9) for all numbers; keep Persian text fields in Persian.\n"
+    "2) Set is_readable=false and use null for unreadable fields ONLY when the whole card is too blurry/glared to read.\n"
+    "3) Return valid JSON only."
 )
 
 
