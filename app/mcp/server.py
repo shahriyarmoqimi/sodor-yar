@@ -37,16 +37,18 @@ async def check_sodor_yar_health() -> dict[str, Any]:
 
 
 @mcp.tool()
-async def extract_vehicle_card(image_path: str) -> dict[str, Any]:
-    """Extract and normalize structured fields from an Iranian vehicle registration card image."""
-    image_bytes = _load_image_file(image_path)
-    card, timing = await extract_only(image_bytes)
+async def extract_vehicle_card(front_image_path: str, back_image_path: str) -> dict[str, Any]:
+    """Extract and normalize structured fields from front and back Iranian vehicle registration card images."""
+    front_bytes = _load_image_file(front_image_path)
+    back_bytes = _load_image_file(back_image_path)
+    card, timing = await extract_only(front_bytes, back_bytes)
     return ExtractResponse(extracted_card=card, timing=timing).model_dump()
 
 
 @mcp.tool()
 async def audit_pre_issuance(
-    image_path: str,
+    front_image_path: str,
+    back_image_path: str,
     declared_plate_two_digits: str,
     declared_plate_letter: str,
     declared_plate_three_digits: str,
@@ -58,8 +60,9 @@ async def audit_pre_issuance(
     declared_discount_percent: int,
     has_previous_policy_transfer: bool = False,
 ) -> dict[str, Any]:
-    """Run a full motor insurance pre-issuance audit comparing a vehicle card image against applicant form fields."""
-    image_bytes = _load_image_file(image_path)
+    """Run a full motor insurance pre-issuance audit comparing front/back vehicle card images against applicant form fields."""
+    front_bytes = _load_image_file(front_image_path)
+    back_bytes = _load_image_file(back_image_path)
     form = DeclaredPolicyForm(
         declared_plate=PlateParts(
             two_digits=declared_plate_two_digits,
@@ -74,7 +77,7 @@ async def audit_pre_issuance(
         declared_discount_percent=declared_discount_percent,
         has_previous_policy_transfer=has_previous_policy_transfer,
     )
-    response = await run_audit(image_bytes, form)
+    response = await run_audit(front_bytes, back_bytes, form)
     return response.model_dump()
 
 

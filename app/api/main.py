@@ -1,21 +1,23 @@
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 
 from app.config import settings
-from app.core.card_renderer import render_vehicle_card_bytes
+from app.core.card_renderer import render_vehicle_card_pair_bytes
 from app.core.normalizer import normalize_plate_value
 from app.core.pipeline import extract_only, run_audit
 from app.core.vlm_extractor import check_ollama_health
 from app.schemas import (
     AuditResponse,
     CardGenerateRequest,
+    CardGenerateResponse,
     DeclaredPolicyForm,
     ExtractResponse,
     PlateParts,
@@ -27,7 +29,7 @@ app = FastAPI(
     title="Sodor-Yar Pre-Issuance Audit API",
     description=(
         "Offline-first motor insurance pre-issuance audit sidecar combining local "
-        "Qwen2.5-VL extraction with a deterministic rule engine."
+        "Ollama VLM extraction (default: gemma4:12b-it-qat) with a deterministic rule engine."
     ),
     version="0.1.0",
 )
@@ -59,8 +61,8 @@ async def health() -> dict:
     }
 
 
-@app.post("/v1/generate-card", tags=["generator"])
-async def generate_vehicle_card(payload: CardGenerateRequest) -> Response:
+@app.post("/v1/generate-card", response_model=CardGenerateResponse, tags=["generator"])
+async def generate_vehicle_card(payload: CardGenerateRequest) -> CardGenerateResponse:
     normalized_plate = normalize_plate_value(payload.plate)
     if not normalized_plate.is_complete():
         raise HTTPException(
@@ -71,29 +73,42 @@ async def generate_vehicle_card(payload: CardGenerateRequest) -> Response:
     card_dict = {
         "plate": normalized_plate.model_dump(),
         "vehicle_type": payload.vehicle_type,
-        "brand_model": payload.brand_model,
-        "usage": payload.usage,
+        "system": payload.system,
+        "tip": payload.tip,
         "model_year": payload.model_year,
+        "capacity": payload.capacity,
+        "fuel": payload.fuel,
         "color": payload.color,
         "vin": payload.vin.strip().upper(),
         "engine_number": payload.engine_number.strip(),
         "chassis_number": payload.chassis_number.strip().upper(),
+        "cabin_number": payload.cabin_number.strip(),
+        "serial_number": payload.serial_number.strip(),
+        "owner_name": payload.owner_name.strip(),
+        "national_id": payload.national_id.strip(),
+        "father_name": payload.father_name.strip(),
     }
     effects = {
-        "occlude_usage": payload.occlude_usage,
-        "heavy_blur": payload.heavy_blur,
+        "heavy_blur_front": payload.heavy_blur_front,
+        "heavy_blur_back": payload.heavy_blur_back,
     }
-    jpeg_bytes = render_vehicle_card_bytes(card_dict, effects=effects)
-    return Response(content=jpeg_bytes, media_type="image/jpeg")
+    front_bytes, back_bytes = render_vehicle_card_pair_bytes(card_dict, effects=effects)
+    return CardGenerateResponse(
+        front_image_base64=base64.b64encode(front_bytes).decode("ascii"),
+        back_image_base64=base64.b64encode(back_bytes).decode("ascii"),
+        mime_type="image/jpeg",
+    )
 
 
 @app.post("/v1/extract", response_model=ExtractResponse, tags=["audit"])
 async def extract_vehicle_card(
-    image: UploadFile = File(..., description="Iranian vehicle registration card image (JPEG/PNG)."),
+    front_image: UploadFile = File(..., description="Front side of Iranian vehicle registration card (plate & VIN)."),
+    back_image: UploadFile = File(..., description="Back side of Iranian vehicle registration card (technical specs)."),
 ) -> ExtractResponse:
-    image_bytes = await _read_image_bytes(image)
+    front_bytes = await _read_image_bytes(front_image)
+    back_bytes = await _read_image_bytes(back_image)
     try:
-        card, timing = await extract_only(image_bytes)
+        card, timing = await extract_only(front_bytes, back_bytes)
     except (UnidentifiedImageError, OSError) as exc:
         raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
     except httpx.TimeoutException as exc:
@@ -106,7 +121,8 @@ async def extract_vehicle_card(
 
 @app.post("/v1/audit", response_model=AuditResponse, tags=["audit"])
 async def audit_pre_issuance(
-    image: UploadFile = File(..., description="Iranian vehicle registration card image (JPEG/PNG)."),
+    front_image: UploadFile = File(..., description="Front side of Iranian vehicle registration card (plate & VIN)."),
+    back_image: UploadFile = File(..., description="Back side of Iranian vehicle registration card (technical specs)."),
     declared_plate_two_digits: str = Form(..., description="Left 2 digits of the plate (e.g. '12')."),
     declared_plate_letter: str = Form(..., description="Single Persian plate letter (e.g. 'ب', 'ت', 'ع')."),
     declared_plate_three_digits: str = Form(..., description="Middle 3 digits of the plate (e.g. '345')."),
@@ -121,7 +137,8 @@ async def audit_pre_issuance(
         description="Whether applicant claims discount transfer from a previous policy.",
     ),
 ) -> AuditResponse:
-    image_bytes = await _read_image_bytes(image)
+    front_bytes = await _read_image_bytes(front_image)
+    back_bytes = await _read_image_bytes(back_image)
     form = DeclaredPolicyForm(
         declared_plate=PlateParts(
             two_digits=declared_plate_two_digits,
@@ -138,7 +155,7 @@ async def audit_pre_issuance(
     )
 
     try:
-        return await run_audit(image_bytes, form)
+        return await run_audit(front_bytes, back_bytes, form)
     except (UnidentifiedImageError, OSError) as exc:
         raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
     except httpx.TimeoutException as exc:

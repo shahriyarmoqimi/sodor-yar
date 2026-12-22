@@ -40,9 +40,10 @@
         </div>
         <div class="presets">
           <span class="presets-label">Presets:</span>
-          <button type="button" class="chip" data-preset="clean">Clean Sedan</button>
+          <button type="button" class="chip" data-preset="clean">Clean Hatchback</button>
           <button type="button" class="chip" data-preset="taxi">Taxi</button>
-          <button type="button" class="chip" data-preset="public">Occluded Public</button>
+          <button type="button" class="chip" data-preset="public">Public Plate</button>
+          <button type="button" class="chip" data-preset="mismatch">VIN/Chassis Mismatch</button>
           <button type="button" class="chip" data-preset="blur">Blurry Card</button>
         </div>
       </div>
@@ -65,8 +66,9 @@
 
           <div class="form-row">
             <div class="field">
-              <label for="gen-type">Vehicle Type</label>
+              <label for="gen-type">Vehicle Type (نوع)</label>
               <select id="gen-type">
+                <option value="سواری-هاچ بک">Hatchback (سواری-هاچ بک)</option>
                 <option value="سواری">Sedan (سواری)</option>
                 <option value="وانت">Pickup (وانت)</option>
                 <option value="کامیون">Truck (کامیون)</option>
@@ -75,26 +77,19 @@
               </select>
             </div>
             <div class="field">
-              <label for="gen-usage">Usage</label>
-              <select id="gen-usage">
-                <option value="شخصی">Personal (شخصی)</option>
-                <option value="تاکسی">Taxi (تاکسی)</option>
-                <option value="عمومی">Public (عمومی)</option>
-                <option value="باری">Cargo (باری)</option>
-                <option value="کشاورزی">Agricultural (کشاورزی)</option>
-                <option value="دولتی">Government (دولتی)</option>
-              </select>
+              <label for="gen-system">System (سیستم)</label>
+              <input id="gen-system" type="text" value="پژو" required />
             </div>
           </div>
 
           <div class="form-row">
             <div class="field">
-              <label for="gen-brand">Brand &amp; Model (Persian)</label>
-              <input id="gen-brand" type="text" value="پژو ۲۰۷" required />
+              <label for="gen-tip">Tip (تیپ)</label>
+              <input id="gen-tip" type="text" value="206TU3" required />
             </div>
             <div class="field">
-              <label for="gen-color">Color (Persian)</label>
-              <input id="gen-color" type="text" value="سفید" required />
+              <label for="gen-color">Color (رنگ)</label>
+              <input id="gen-color" type="text" value="سفید روغنی" required />
             </div>
           </div>
 
@@ -104,51 +99,83 @@
               <input id="gen-year" type="number" min="1350" max="1420" value="1401" required />
             </div>
             <div class="field">
-              <label for="gen-vin">VIN (17 chars)</label>
-              <input id="gen-vin" type="text" value="NAZ84123456789012" required />
+              <label for="gen-capacity">Capacity (ظرفیت)</label>
+              <input id="gen-capacity" type="text" value="جمعا ۵ نفر" required />
             </div>
           </div>
 
           <div class="form-row">
             <div class="field">
-              <label for="gen-engine">Engine Number</label>
-              <input id="gen-engine" type="text" value="12401987654" required />
+              <label for="gen-fuel">Fuel (سوخت)</label>
+              <input id="gen-fuel" type="text" value="بنزین" required />
             </div>
             <div class="field">
-              <label for="gen-chassis">Chassis Number</label>
-              <input id="gen-chassis" type="text" value="NAZ84123456789012" required />
+              <label for="gen-cabin">Cabin No. (اتاق)</label>
+              <input id="gen-cabin" type="text" value="-" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-vin">VIN — Front (17 chars)</label>
+              <input id="gen-vin" type="text" value="NAAP03EE4HJ505980" required />
+            </div>
+            <div class="field">
+              <label for="gen-chassis">Chassis No. — Back (17 chars)</label>
+              <input id="gen-chassis" type="text" value="NAAP03EE4HJ505980" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="gen-engine">Engine Number (موتور)</label>
+              <input id="gen-engine" type="text" value="165A0135456" required />
+            </div>
+            <div class="field">
+              <label for="gen-serial">Serial No. (شماره مسلسل)</label>
+              <input id="gen-serial" type="text" value="61069180246" required />
             </div>
           </div>
 
           <div class="toggles">
             <label class="toggle">
-              <input id="gen-occlude" type="checkbox" />
-              <span>Occlude usage field (tests plate-letter fallback)</span>
+              <input id="gen-blur-front" type="checkbox" />
+              <span>Heavy blur on Front (plate/VIN)</span>
             </label>
             <label class="toggle">
-              <input id="gen-blur" type="checkbox" />
-              <span>Heavy blur &amp; glare (tests readability gate)</span>
+              <input id="gen-blur-back" type="checkbox" />
+              <span>Heavy blur on Back (technical specs)</span>
             </label>
           </div>
 
-          <button type="submit" id="gen-submit" class="btn btn-primary">Generate Card Image</button>
+          <button type="submit" id="gen-submit" class="btn btn-primary">Generate Card Pair</button>
           <div id="gen-error" class="alert alert-error hidden"></div>
         </form>
 
         <div class="card preview-card">
           <div class="card-header-row">
-            <h2>Generated Card Preview</h2>
+            <h2>Generated Card Pair Preview</h2>
             <span id="gen-badge" class="badge badge-neutral">Ready</span>
           </div>
 
           <div id="gen-preview-empty" class="empty-state">
-            Fill in the details and click <strong>Generate Card Image</strong> to render a synthetic vehicle card.
+            Fill in the details and click <strong>Generate Card Pair</strong> to render both Front and Back synthetic cards.
           </div>
 
           <div id="gen-preview-wrap" class="hidden">
-            <img id="gen-preview-img" class="card-preview-img" alt="Generated vehicle card" />
+            <div class="card-pair-preview">
+              <div>
+                <div class="card-side-label">Front (روی کارت)</div>
+                <img id="gen-preview-front" class="card-preview-img" alt="Generated front vehicle card" />
+              </div>
+              <div>
+                <div class="card-side-label">Back (پشت کارت)</div>
+                <img id="gen-preview-back" class="card-preview-img" alt="Generated back vehicle card" />
+              </div>
+            </div>
             <div class="action-bar">
-              <a id="gen-download" class="btn btn-secondary" download="vehicle-card.jpg">Download JPG</a>
+              <a id="gen-download-front" class="btn btn-secondary" download="vehicle-card-front.jpg">Download Front</a>
+              <a id="gen-download-back" class="btn btn-secondary" download="vehicle-card-back.jpg">Download Back</a>
               <button type="button" id="gen-to-extract" class="btn btn-ghost">Send to Extract</button>
               <button type="button" id="gen-to-audit" class="btn btn-primary">Send to Audit</button>
             </div>
@@ -162,22 +189,45 @@
       <div class="section-head">
         <div>
           <h1>Card Field Extraction</h1>
-          <p>Upload a vehicle registration card to extract normalized fields using local Qwen2.5-VL.</p>
+          <p>Upload a vehicle registration card to extract normalized fields using local Ollama VLM.</p>
         </div>
       </div>
 
       <div class="grid-two">
         <div class="card">
-          <div id="ext-dropzone" class="dropzone" tabindex="0">
-            <input id="ext-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-            <div id="ext-drop-placeholder" class="dropzone-placeholder">
-              <div class="drop-icon">+</div>
-              <strong>Drop vehicle card image here</strong>
-              <span>or click to browse (JPEG, PNG)</span>
+          <div class="dropzone-pair">
+            <div class="dropzone-slot">
+              <div class="card-side-label">Front Card (Plate &amp; VIN)</div>
+              <div id="ext-front-dropzone" class="dropzone" tabindex="0">
+                <input id="ext-front-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <div id="ext-front-placeholder" class="dropzone-placeholder">
+                  <div class="drop-icon">+</div>
+                  <strong>Drop front image here</strong>
+                  <span>JPEG / PNG</span>
+                </div>
+                <img id="ext-front-thumb" class="dropzone-thumb hidden" alt="Selected front card" />
+              </div>
+              <div id="ext-front-filename" class="file-meta hidden"></div>
             </div>
-            <img id="ext-thumb" class="dropzone-thumb hidden" alt="Selected vehicle card" />
+
+            <div class="dropzone-slot">
+              <div class="card-side-label">Back Card (Technical Specs)</div>
+              <div id="ext-back-dropzone" class="dropzone" tabindex="0">
+                <input id="ext-back-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <div id="ext-back-placeholder" class="dropzone-placeholder">
+                  <div class="drop-icon">+</div>
+                  <strong>Drop back image here</strong>
+                  <span>JPEG / PNG</span>
+                </div>
+                <img id="ext-back-thumb" class="dropzone-thumb hidden" alt="Selected back card" />
+              </div>
+              <div id="ext-back-filename" class="file-meta hidden"></div>
+            </div>
           </div>
-          <div id="ext-filename" class="file-meta hidden"></div>
+
+          <div class="swap-row">
+            <button type="button" id="ext-swap" class="btn btn-secondary btn-swap" disabled>⇄ Swap Front / Back</button>
+          </div>
 
           <button type="button" id="ext-submit" class="btn btn-primary full-width" disabled>Extract Card Fields</button>
           <div id="ext-error" class="alert alert-error hidden"></div>
@@ -217,16 +267,38 @@
 
       <div class="grid-audit">
         <form id="aud-form" class="card form-card">
-          <h2>1. Vehicle Card Image</h2>
-          <div id="aud-dropzone" class="dropzone dropzone-compact" tabindex="0">
-            <input id="aud-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-            <div id="aud-drop-placeholder" class="dropzone-placeholder">
-              <div class="drop-icon">+</div>
-              <strong>Drop card image or click to upload</strong>
+          <h2>1. Vehicle Card Images (Front &amp; Back)</h2>
+          <div class="dropzone-pair">
+            <div class="dropzone-slot">
+              <div class="card-side-label">Front Card (Plate &amp; VIN)</div>
+              <div id="aud-front-dropzone" class="dropzone dropzone-compact" tabindex="0">
+                <input id="aud-front-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <div id="aud-front-placeholder" class="dropzone-placeholder">
+                  <div class="drop-icon">+</div>
+                  <strong>Front image</strong>
+                </div>
+                <img id="aud-front-thumb" class="dropzone-thumb hidden" alt="Audit front card" />
+              </div>
+              <div id="aud-front-filename" class="file-meta hidden"></div>
             </div>
-            <img id="aud-thumb" class="dropzone-thumb hidden" alt="Audit vehicle card" />
+
+            <div class="dropzone-slot">
+              <div class="card-side-label">Back Card (Technical Specs)</div>
+              <div id="aud-back-dropzone" class="dropzone dropzone-compact" tabindex="0">
+                <input id="aud-back-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <div id="aud-back-placeholder" class="dropzone-placeholder">
+                  <div class="drop-icon">+</div>
+                  <strong>Back image</strong>
+                </div>
+                <img id="aud-back-thumb" class="dropzone-thumb hidden" alt="Audit back card" />
+              </div>
+              <div id="aud-back-filename" class="file-meta hidden"></div>
+            </div>
           </div>
-          <div id="aud-filename" class="file-meta hidden"></div>
+
+          <div class="swap-row">
+            <button type="button" id="aud-swap" class="btn btn-secondary btn-swap" disabled>⇄ Swap Front / Back</button>
+          </div>
 
           <hr class="divider" />
           <h2>2. Applicant Declared Form</h2>
