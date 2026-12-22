@@ -2,7 +2,7 @@
 
 **Offline-First Motor Insurance Pre-Issuance Audit Sidecar**
 
-Sodor-Yar cross-references Iranian vehicle registration card images against applicant-declared policy forms before policy issuance. It strictly separates **perception** (local `Qwen2.5-VL` via Ollama with JSON-schema constrained decoding) from **decision-making** (a deterministic 9-rule Python engine) so every `PASS`, `FLAG_FOR_REVIEW`, or `REJECT` verdict is auditable, reproducible, and runs 100% on-premises with zero external API calls.
+Sodor-Yar cross-references Iranian vehicle registration card images against applicant-declared policy forms before policy issuance. It strictly separates **perception** (a model-agnostic local Ollama VLM defaulting to `gemma4:12b-it-qat` with JSON-schema constrained decoding) from **decision-making** (a deterministic 9-rule Python engine) so every `PASS`, `FLAG_FOR_REVIEW`, or `REJECT` verdict is auditable, reproducible, and runs 100% on-premises with zero external API calls.
 
 ---
 
@@ -27,9 +27,9 @@ Sodor-Yar cross-references Iranian vehicle registration card images against appl
                                         │
         ┌───────────────────────────────┴───────────────────────────────┐
         ▼                                                               ▼
-[Vehicle Card Image]                                         [Applicant Policy Form]
-  1. Preprocessor (EXIF fix, max 840px JPEG)                   4-part PlateParts +
-  2. VLM Extractor (local Ollama qwen2.5vl:7b)                 Usage, Year, Type,
+[Front + Back Vehicle Card Images]                           [Applicant Policy Form]
+  1. Preprocessor (EXIF fix, max 840px JPEG, pair)             4-part PlateParts +
+  2. VLM Extractor (Ollama VLM, default gemma4:12b-it-qat)     Usage, Year, Type,
   3. Normalizer (digit/glyph cleanup, canonical enums)         No-Claim Discounts
         │                                                               │
         └───────────────────────────────┬───────────────────────────────┘
@@ -44,42 +44,45 @@ Sodor-Yar cross-references Iranian vehicle registration card images against appl
 
 ## Key Capabilities
 
-* **100% Offline & On-Premises:** Runs locally via Ollama (`qwen2.5vl:7b`) with no PII leaving the insurer's network.
+* **100% Offline & On-Premises:** Runs locally via Ollama (default `gemma4:12b-it-qat`, configurable via `VLM_MODEL` / `VLM_THINK`) with no PII leaving the insurer's network.
 * **Structured 4-Part Iranian License Plate Model:** Enforces `[2 digits] [plate letter] [3 digits] [Iran region code]` consistently across VLM extraction, normalization, REST API, MCP tools, and the visual plate widget.
 * **9 Deterministic Pre-Issuance Rules:**
-  1. **Readability Gate (`UNREADABLE_IMAGE`):** Flags heavily blurred/glared images instead of guessing.
-  2. **License Plate Match (`ERR_PLATE_MISMATCH`, `UNREADABLE_PLATE`, `ERR_DECLARED_PLATE_FORMAT`):** Exact 4-part comparison.
-  3. **Direct Usage Mismatch (`ERR_USAGE_MISMATCH`):** Compares printed card usage against declared usage.
-  4. **Restricted Plate Category Fallback (`ERR_PLATE_USAGE_CONFLICT`):** Catches restricted taxi, public, agricultural, and government plate categories declared as personal — even when the printed usage field is occluded.
-  5. **Vehicle Class Conflict (`ERR_VEHICLE_CLASS_CONFLICT`):** Sedan vs. pickup/truck/bus/motorcycle.
-  6. **Model Year Mismatch (`ERR_YEAR_MISMATCH`):** Compares 4-digit Jalali production year.
+  1. **Readability Gate (`UNREADABLE_IMAGE`):** Flags heavily blurred/glared front or back card images (`front_unreadable`, `back_unreadable`, or `both_unreadable`) instead of guessing.
+  2. **License Plate Match (`ERR_PLATE_MISMATCH`, `UNREADABLE_PLATE`, `ERR_DECLARED_PLATE_FORMAT`):** Exact 4-part comparison from the front card.
+  3. **Cross-Side VIN/Chassis Integrity (`ERR_VIN_CHASSIS_MISMATCH`):** Rejects mismatched front-card `VIN` vs. back-card `chassis_number` (possible swapped or tampered card images).
+  4. **Restricted Plate Category Check (`ERR_PLATE_USAGE_CONFLICT`):** Primary usage verification on real cards (which carry no printed `usage` field); catches restricted taxi (`ت`), public (`ع`), agricultural (`ک`), and government (`الف`) plates declared as personal.
+  5. **Vehicle Class Conflict (`ERR_VEHICLE_CLASS_CONFLICT`):** Sedan (including `سواری-هاچ بک`) vs. pickup/truck/bus/motorcycle from the back card.
+  6. **Model Year Mismatch (`ERR_YEAR_MISMATCH`):** Compares 4-digit Jalali production year from the back card.
   7. **Discount Years vs. Vehicle Age (`ERR_DISCOUNT_EXCEEDS_AGE` / `ERR_DISCOUNT_TRANSFER_VERIFY`):** Rejects impossible no-claim years or routes claimed policy transfers to Human-in-the-Loop (`FLAG_FOR_REVIEW`).
   8. **Discount Schedule Check (`ERR_DISCOUNT_PERCENT_TABLE`):** Enforces 5% per year capped at 70%.
-  9. **VIN Format Validation (`ERR_VIN_FORMAT`):** Checks standard 17-character alphanumeric VIN excluding `I`, `O`, `Q`.
+  9. **VIN Format Validation (`ERR_VIN_FORMAT`):** Checks standard 17-character alphanumeric VIN (or back-card `chassis_number` fallback) excluding `I`, `O`, `Q`.
 * **Dark-Themed 3-Tab Web Workspace (`/`):**
-  * **Card Generator:** Renders realistic synthetic Iranian vehicle cards (with presets, usage occlusion, and blur toggles) and sends them directly to Extract or Audit.
-  * **Extract:** Drag-and-drop card OCR rendered as a visual Iranian plate and structured vehicle profile.
-  * **Audit:** Side-by-side image upload and applicant form with live color-coded verdicts and field-level discrepancy cards.
+  * **Card Generator:** Renders realistic two-sided Iranian smart vehicle cards (`front` + `back` JPEGs with presets, VIN/chassis mismatch, and independent front/back blur toggles) and sends both sides directly to Extract or Audit.
+  * **Extract:** Side-by-side Front & Back dropzones (with swap button) OCR rendered as a visual Iranian plate and structured 13-field vehicle profile.
+  * **Audit:** Side-by-side Front & Back uploads plus applicant form with live color-coded verdicts and field-level discrepancy cards.
 * **Dual Integration Surface:** REST API (`FastAPI`) for enterprise backends and `MCPServer` (`stdio`) for AI agent workflows.
 
 ---
 
-## Golden Set Benchmark Results
+## Golden Set Scenarios (Two-Sided Smart Card)
 
-Evaluated end-to-end (`python -m tests.benchmark_golden_set`) on an **NVIDIA RTX 5060 (8 GB VRAM)** running `qwen2.5vl:7b` at **100% GPU** (`5.3 GB` VRAM, warm model):
+The synthetic generator (`python -m synthetic_data.generator`) produces 8 paired front/back cases (`<CASE_ID>_front.jpg` and `<CASE_ID>_back.jpg`):
 
-| Case ID | Expected Verdict | Actual Verdict | VLM (ms) | Total (ms) | Status |
-| :--- | :--- | :--- | ---: | ---: | :---: |
-| `CASE_01_CLEAN` | `PASS` | `PASS` | 3367.6 | 3381.9 | PASS |
-| `CASE_02_TAXI_USAGE` | `REJECT` | `REJECT` | 3431.2 | 3445.5 | PASS |
-| `CASE_03_HIDDEN_PUBLIC` | `REJECT` | `REJECT` | 3395.7 | 3410.0 | PASS |
-| `CASE_04_IMPOSSIBLE_DISCOUNT` | `REJECT` | `REJECT` | 4947.2 | 4962.4 | PASS |
-| `CASE_05_TRANSFER_HITL` | `FLAG_FOR_REVIEW` | `FLAG_FOR_REVIEW` | 4831.5 | 4846.6 | PASS |
-| `CASE_06_PLATE_AND_CLASS` | `REJECT` | `REJECT` | 4734.1 | 4747.4 | PASS |
-| `CASE_07_BLURRY_CARD` | `FLAG_FOR_REVIEW` | `FLAG_FOR_REVIEW` | 3425.3 | 3439.4 | PASS |
+| Case ID | Expected Verdict | Expected Error Codes |
+| :--- | :--- | :--- |
+| `CASE_01_CLEAN` | `PASS` | `[]` |
+| `CASE_02_TAXI_USAGE` | `REJECT` | `["ERR_PLATE_USAGE_CONFLICT"]` |
+| `CASE_03_HIDDEN_PUBLIC` | `REJECT` | `["ERR_PLATE_USAGE_CONFLICT"]` |
+| `CASE_04_IMPOSSIBLE_DISCOUNT` | `REJECT` | `["ERR_DISCOUNT_EXCEEDS_AGE"]` |
+| `CASE_05_TRANSFER_HITL` | `FLAG_FOR_REVIEW` | `["ERR_DISCOUNT_TRANSFER_VERIFY"]` |
+| `CASE_06_PLATE_AND_CLASS` | `REJECT` | `["ERR_PLATE_MISMATCH", "ERR_VEHICLE_CLASS_CONFLICT"]` |
+| `CASE_07_BLURRY_CARD` | `FLAG_FOR_REVIEW` | `["UNREADABLE_IMAGE"]` |
+| `CASE_08_VIN_CHASSIS_MISMATCH` | `REJECT` | `["ERR_VIN_CHASSIS_MISMATCH"]` |
 
-* **End-to-End Accuracy:** **7/7 (100.0%)** matching both final verdict and exact expected discrepancy codes.
-* **Latency (Warm):** Average **4.03s** (median **3.43s**); preprocessing + 9-rule engine take **~14ms**.
+Latest local GPU benchmark (`gemma4:12b-it-qat` via Ollama, pure 2-call extraction, `1%/99% CPU/GPU`, `6.7 GB` VRAM, `python -m tests.benchmark_golden_set`):
+
+* **Accuracy:** `8/8 (100.0%)` (`7/7` exact extracted Persian-numeral plates)
+* **Latency:** VLM avg `10411.9ms` (median `10823.2ms`, max `11083.9ms`) | Total avg `10445.3ms`
 
 ---
 
@@ -89,7 +92,18 @@ Evaluated end-to-end (`python -m tests.benchmark_golden_set`) on an **NVIDIA RTX
 
 ```bash
 docker compose up -d
-docker exec sodor_yar_ollama ollama pull qwen2.5vl:7b
+docker exec sodor_yar_ollama ollama pull gemma4:12b-it-qat
+```
+
+To switch to any other vision model installed in Ollama (no code changes needed), set `VLM_MODEL` and optionally `VLM_THINK` in `.env`:
+
+```env
+# Default (thinking disabled for fast JSON extraction)
+VLM_MODEL=gemma4:12b-it-qat
+VLM_THINK=false
+
+# Example: switch to a non-thinking vision model (HTTP 400 "think" errors auto-retry without "think")
+# VLM_MODEL=qwen2.5vl:7b
 ```
 
 ### 2. Install Python Environment
@@ -119,7 +133,8 @@ uvicorn app.api.main:app --host 127.0.0.1 --port 8000 --reload
 
 ```bash
 curl -X POST http://127.0.0.1:8000/v1/audit \
-  -F "image=@synthetic_data/cards/CASE_02_TAXI_USAGE.jpg" \
+  -F "front_image=@synthetic_data/cards/CASE_02_TAXI_USAGE_front.jpg" \
+  -F "back_image=@synthetic_data/cards/CASE_02_TAXI_USAGE_back.jpg" \
   -F "declared_plate_two_digits=44" \
   -F "declared_plate_letter=<TAXI_PLATE_LETTER>" \
   -F "declared_plate_three_digits=210" \
@@ -136,7 +151,8 @@ curl -X POST http://127.0.0.1:8000/v1/audit \
 
 ```csharp
 using var form = new MultipartFormDataContent();
-form.Add(new ByteArrayContent(cardImageBytes), "image", "card.jpg");
+form.Add(new ByteArrayContent(frontImageBytes), "front_image", "card_front.jpg");
+form.Add(new ByteArrayContent(backImageBytes), "back_image", "card_back.jpg");
 form.Add(new StringContent("44"), "declared_plate_two_digits");
 form.Add(new StringContent("<TAXI_PLATE_LETTER>"), "declared_plate_letter");
 form.Add(new StringContent("210"), "declared_plate_three_digits");
@@ -159,8 +175,8 @@ var auditJson = await response.Content.ReadAsStringAsync();
 Sodor-Yar exposes three MCP tools over `stdio` (`mcp>=2.4.0`):
 
 * `check_sodor_yar_health`
-* `extract_vehicle_card(image_path)`
-* `audit_pre_issuance(image_path, declared_plate_two_digits, ...)`
+* `extract_vehicle_card(front_image_path, back_image_path)`
+* `audit_pre_issuance(front_image_path, back_image_path, declared_plate_two_digits, ...)`
 
 Add the following entry to your MCP client configuration (e.g., Claude Desktop or Cursor):
 
@@ -206,7 +222,7 @@ sodor-yar/
 │   │   ├── pipeline.py         # End-to-end audit & extraction orchestration
 │   │   ├── preprocessor.py     # EXIF orientation & JPEG resize pipeline
 │   │   ├── rule_engine.py      # 9 deterministic pre-issuance audit rules
-│   │   └── vlm_extractor.py    # Local Ollama Qwen2.5-VL JSON-schema client
+│   │   └── vlm_extractor.py    # Model-agnostic local Ollama VLM JSON-schema client
 │   ├── mcp/server.py           # MCPServer (stdio) for AI agent tool calling
 │   ├── web/                    # Offline dark-themed 3-tab HTML/CSS/JS dashboard
 │   ├── config.py               # Environment-backed settings
