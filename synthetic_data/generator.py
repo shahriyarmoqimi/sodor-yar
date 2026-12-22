@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.core.card_renderer import render_vehicle_card, resolve_font_path
+from app.core.card_renderer import render_vehicle_card_pair, resolve_font_path
 
 BASE_DIR = Path(__file__).resolve().parent
 CARDS_DIR = BASE_DIR / "cards"
@@ -13,17 +13,24 @@ GOLDEN_SET_PATH = BASE_DIR / "golden_set.json"
 GOLDEN_CASES: list[dict[str, Any]] = [
     {
         "case_id": "CASE_01_CLEAN",
-        "description": "Clean application; all card fields match the declared policy form.",
+        "description": "Clean two-sided smart card application; front/back and declared policy form match.",
         "card": {
             "plate": {"two_digits": "12", "letter": "ب", "three_digits": "345", "iran_code": "66"},
-            "vehicle_type": "سواری",
-            "brand_model": "پژو ۲۰۷",
-            "usage": "شخصی",
+            "vin": "NAAP03EE4HJ505980",
+            "vehicle_type": "سواری-هاچ بک",
+            "system": "پژو",
+            "tip": "206TU3",
             "model_year": 1401,
-            "color": "سفید",
-            "vin": "NAZ84123456789012",
-            "engine_number": "12401987654",
-            "chassis_number": "NAZ84123456789012",
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "سفید روغنی",
+            "engine_number": "165A0135456",
+            "chassis_number": "NAAP03EE4HJ505980",
+            "cabin_number": "-",
+            "serial_number": "61069180246",
+            "owner_name": "علیرضا صادقی اصفهانی",
+            "national_id": "0012345678",
+            "father_name": "محمد",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "12", "letter": "ب", "three_digits": "345", "iran_code": "66"},
@@ -40,17 +47,24 @@ GOLDEN_CASES: list[dict[str, Any]] = [
     },
     {
         "case_id": "CASE_02_TAXI_USAGE",
-        "description": "Taxi card (yellow plate with letter ت + taxi usage) declared as personal.",
+        "description": "Taxi card (yellow plate with letter ت on front) declared as personal.",
         "card": {
             "plate": {"two_digits": "44", "letter": "ت", "three_digits": "210", "iran_code": "11"},
-            "vehicle_type": "سواری",
-            "brand_model": "سمند سورن",
-            "usage": "تاکسی",
-            "model_year": 1400,
-            "color": "زرد",
             "vin": "NAZ91123456789034",
+            "vehicle_type": "سواری",
+            "system": "ایران خودرو",
+            "tip": "SAMAND SOREN",
+            "model_year": 1400,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "دوگانه سوز",
+            "color": "زرد",
             "engine_number": "14800112233",
             "chassis_number": "NAZ91123456789034",
+            "cabin_number": "-",
+            "serial_number": "61069180247",
+            "owner_name": "مهدی رضایی",
+            "national_id": "0023456789",
+            "father_name": "حسین",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "44", "letter": "ت", "three_digits": "210", "iran_code": "11"},
@@ -62,22 +76,29 @@ GOLDEN_CASES: list[dict[str, Any]] = [
             "has_previous_policy_transfer": False,
         },
         "expected_verdict": "REJECT",
-        "expected_error_codes": ["ERR_USAGE_MISMATCH", "ERR_PLATE_USAGE_CONFLICT"],
+        "expected_error_codes": ["ERR_PLATE_USAGE_CONFLICT"],
         "effects": {},
     },
     {
         "case_id": "CASE_03_HIDDEN_PUBLIC",
-        "description": "Usage field occluded on card, but public plate letter ع contradicts personal declaration.",
+        "description": "Public plate letter ع on front contradicts personal declaration (no usage field exists on real cards).",
         "card": {
             "plate": {"two_digits": "22", "letter": "ع", "three_digits": "555", "iran_code": "77"},
-            "vehicle_type": "سواری",
-            "brand_model": "پژو ۴۰۵",
-            "usage": "عمومی",
-            "model_year": 1399,
-            "color": "نقره‌ای",
             "vin": "NAZ77123456789056",
+            "vehicle_type": "سواری",
+            "system": "پژو",
+            "tip": "405GLX",
+            "model_year": 1399,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "نقره‌ای",
             "engine_number": "11900445566",
             "chassis_number": "NAZ77123456789056",
+            "cabin_number": "-",
+            "serial_number": "61069180248",
+            "owner_name": "سعید کریمی",
+            "national_id": "0034567891",
+            "father_name": "اکبر",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "22", "letter": "ع", "three_digits": "555", "iran_code": "77"},
@@ -90,21 +111,28 @@ GOLDEN_CASES: list[dict[str, Any]] = [
         },
         "expected_verdict": "REJECT",
         "expected_error_codes": ["ERR_PLATE_USAGE_CONFLICT"],
-        "effects": {"occlude_usage": True},
+        "effects": {},
     },
     {
         "case_id": "CASE_04_IMPOSSIBLE_DISCOUNT",
         "description": "Model year 1404 vehicle claiming 6 discount years (30%) without policy transfer.",
         "card": {
             "plate": {"two_digits": "31", "letter": "ب", "three_digits": "712", "iran_code": "10"},
-            "vehicle_type": "سواری",
-            "brand_model": "پژو ۲۰۷ اتوماتیک",
-            "usage": "شخصی",
-            "model_year": 1404,
-            "color": "مشکی",
             "vin": "NAZ44123456789078",
+            "vehicle_type": "سواری-هاچ بک",
+            "system": "پژو",
+            "tip": "207AT",
+            "model_year": 1404,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "مشکی",
             "engine_number": "19404112200",
             "chassis_number": "NAZ44123456789078",
+            "cabin_number": "-",
+            "serial_number": "61069180249",
+            "owner_name": "امیرحسین مرادی",
+            "national_id": "0045678912",
+            "father_name": "رضا",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "31", "letter": "ب", "three_digits": "712", "iran_code": "10"},
@@ -124,14 +152,21 @@ GOLDEN_CASES: list[dict[str, Any]] = [
         "description": "Model year 1404 vehicle claiming 7 discount years with previous policy transfer flagged (HITL).",
         "card": {
             "plate": {"two_digits": "51", "letter": "ب", "three_digits": "812", "iran_code": "20"},
-            "vehicle_type": "سواری",
-            "brand_model": "دنا پلاس",
-            "usage": "شخصی",
-            "model_year": 1404,
-            "color": "تیتانیوم",
             "vin": "NAZ55123456789090",
+            "vehicle_type": "سواری",
+            "system": "ایران خودرو",
+            "tip": "DENA PLUS",
+            "model_year": 1404,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "تیتانیوم",
             "engine_number": "18404998877",
             "chassis_number": "NAZ55123456789090",
+            "cabin_number": "-",
+            "serial_number": "61069180250",
+            "owner_name": "مریم حسینی",
+            "national_id": "0056789123",
+            "father_name": "حسن",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "51", "letter": "ب", "three_digits": "812", "iran_code": "20"},
@@ -148,17 +183,24 @@ GOLDEN_CASES: list[dict[str, Any]] = [
     },
     {
         "case_id": "CASE_06_PLATE_AND_CLASS",
-        "description": "Pickup cargo truck on card declared as sedan with mismatched license plate.",
+        "description": "Pickup truck on back card declared as sedan with mismatched license plate on front card.",
         "card": {
             "plate": {"two_digits": "12", "letter": "ج", "three_digits": "345", "iran_code": "66"},
-            "vehicle_type": "وانت",
-            "brand_model": "نیسان زامیاد",
-            "usage": "باری",
-            "model_year": 1398,
-            "color": "آبی",
             "vin": "NAS66123456789011",
+            "vehicle_type": "وانت",
+            "system": "زامیاد",
+            "tip": "Z24",
+            "model_year": 1398,
+            "capacity": "۲ نفر و بار",
+            "fuel": "دوگانه سوز",
+            "color": "آبی",
             "engine_number": "13980776655",
             "chassis_number": "NAS66123456789011",
+            "cabin_number": "-",
+            "serial_number": "61069180251",
+            "owner_name": "عباس جعفری",
+            "national_id": "0067891234",
+            "father_name": "قاسم",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "98", "letter": "ب", "three_digits": "765", "iran_code": "11"},
@@ -175,17 +217,24 @@ GOLDEN_CASES: list[dict[str, Any]] = [
     },
     {
         "case_id": "CASE_07_BLURRY_CARD",
-        "description": "Heavily blurred and overexposed card; must trigger unreadable readability gate.",
+        "description": "Heavily blurred and overexposed front/back cards; must trigger unreadable readability gate.",
         "card": {
             "plate": {"two_digits": "63", "letter": "س", "three_digits": "901", "iran_code": "33"},
-            "vehicle_type": "سواری",
-            "brand_model": "کوییک",
-            "usage": "شخصی",
-            "model_year": 1402,
-            "color": "سفید",
             "vin": "NAS33123456789022",
+            "vehicle_type": "سواری-هاچ بک",
+            "system": "سایپا",
+            "tip": "QUICK-R",
+            "model_year": 1402,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "سفید",
             "engine_number": "14020332211",
             "chassis_number": "NAS33123456789022",
+            "cabin_number": "-",
+            "serial_number": "61069180252",
+            "owner_name": "حمید محمدی",
+            "national_id": "0078912345",
+            "father_name": "احمد",
         },
         "declared_form": {
             "declared_plate": {"two_digits": "63", "letter": "س", "three_digits": "901", "iran_code": "33"},
@@ -198,22 +247,67 @@ GOLDEN_CASES: list[dict[str, Any]] = [
         },
         "expected_verdict": "FLAG_FOR_REVIEW",
         "expected_error_codes": ["UNREADABLE_IMAGE"],
-        "effects": {"heavy_blur": True},
+        "effects": {"heavy_blur_front": True, "heavy_blur_back": True},
+    },
+    {
+        "case_id": "CASE_08_VIN_CHASSIS_MISMATCH",
+        "description": "Front card VIN does not match back card chassis number; possible mismatched or tampered card images.",
+        "card": {
+            "plate": {"two_digits": "75", "letter": "ج", "three_digits": "894", "iran_code": "77"},
+            "vin": "NAAP03EE4HJ505980",
+            "vehicle_type": "سواری-هاچ بک",
+            "system": "پژو",
+            "tip": "206TU3",
+            "model_year": 1396,
+            "capacity": "جمعا ۵ نفر",
+            "fuel": "بنزین",
+            "color": "سفید روغنی",
+            "engine_number": "165A0135456",
+            "chassis_number": "NAS99999999999999",
+            "cabin_number": "-",
+            "serial_number": "61069180253",
+            "owner_name": "علیرضا صادقی اصفهانی",
+            "national_id": "0012345678",
+            "father_name": "محمد",
+        },
+        "declared_form": {
+            "declared_plate": {"two_digits": "75", "letter": "ج", "three_digits": "894", "iran_code": "77"},
+            "declared_usage": "شخصی",
+            "declared_model_year": 1396,
+            "declared_vehicle_type": "سواری",
+            "declared_discount_years": 5,
+            "declared_discount_percent": 25,
+            "has_previous_policy_transfer": False,
+        },
+        "expected_verdict": "REJECT",
+        "expected_error_codes": ["ERR_VIN_CHASSIS_MISMATCH"],
+        "effects": {},
     },
 ]
 
 
 def build_golden_set() -> list[dict[str, Any]]:
+    CARDS_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove any legacy single-sided JPGs or stale files before generating fresh pairs
+    for old_file in CARDS_DIR.glob("*.jpg"):
+        old_file.unlink()
+
     manifest = []
     for item in GOLDEN_CASES:
-        rel_path = f"synthetic_data/cards/{item['case_id']}.jpg"
-        out_path = BASE_DIR.parent / rel_path
-        render_vehicle_card(item["card"], out_path, effects=item.get("effects"))
+        front_rel = f"synthetic_data/cards/{item['case_id']}_front.jpg"
+        back_rel = f"synthetic_data/cards/{item['case_id']}_back.jpg"
+        render_vehicle_card_pair(
+            item["card"],
+            BASE_DIR.parent / front_rel,
+            BASE_DIR.parent / back_rel,
+            effects=item.get("effects"),
+        )
         manifest.append(
             {
                 "case_id": item["case_id"],
                 "description": item["description"],
-                "image_path": rel_path,
+                "front_image": front_rel,
+                "back_image": back_rel,
                 "ground_truth_card": item["card"],
                 "declared_form": item["declared_form"],
                 "expected_verdict": item["expected_verdict"],
@@ -221,7 +315,7 @@ def build_golden_set() -> list[dict[str, Any]]:
             }
         )
 
-    GOLDEN_SET_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    GOLDEN_SET_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 
@@ -229,5 +323,5 @@ if __name__ == "__main__":
     active_font = resolve_font_path(bold=False)
     print(f"Using font: {active_font or 'Pillow default'}")
     data = build_golden_set()
-    print(f"Generated {len(data)} synthetic vehicle cards in {CARDS_DIR}")
+    print(f"Generated {len(data)} two-sided synthetic vehicle card pairs ({len(data) * 2} files) in {CARDS_DIR}")
     print(f"Saved golden set manifest to {GOLDEN_SET_PATH}")
