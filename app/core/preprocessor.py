@@ -30,3 +30,10 @@ def preprocess_image(image_bytes: bytes) -> tuple[str, float]:
 
     elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
     return b64, elapsed_ms
+
+
+def preprocess_card_pair(front_bytes: bytes, back_bytes: bytes) -> tuple[str, str, float]:
+    """Preprocess front and back card images and return (front_b64, back_b64, total_ms)."""
+    front_b64, ms_front = preprocess_image(front_bytes)
+    back_b64, ms_back = preprocess_image(back_bytes)
+    return front_b64, back_b64, round(ms_front + ms_back, 2)

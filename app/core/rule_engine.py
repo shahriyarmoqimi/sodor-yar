@@ -67,9 +67,22 @@ def evaluate_pre_issuance(
     year_now = current_jalali_year or settings.current_jalali_year
     discrepancies: list[DiscrepancyItem] = []
 
-    # Rule 1: Readability Gate
-    if not card.is_readable or (not card.plate.is_complete() and card.model_year is None):
-        discrepancies.append(_make_issue("UNREADABLE_IMAGE", "HIGH", "image"))
+    # Rule 1: Readability Gate (Front & Back)
+    if (
+        not card.is_readable
+        or not card.front_readable
+        or not card.back_readable
+        or (not card.plate.is_complete() and card.model_year is None)
+    ):
+        if not card.front_readable and not card.back_readable:
+            reason = "both_unreadable"
+        elif not card.front_readable:
+            reason = "front_unreadable"
+        elif not card.back_readable:
+            reason = "back_unreadable"
+        else:
+            reason = "both_unreadable"
+        discrepancies.append(_make_issue("UNREADABLE_IMAGE", "HIGH", "image", card_value=reason))
         return "FLAG_FOR_REVIEW", discrepancies
 
     declared_usage = normalize_usage(form.declared_usage)
@@ -108,19 +121,19 @@ def evaluate_pre_issuance(
             )
         )
 
-    # Rule 3: Direct Usage Mismatch
-    if card.usage and declared_usage and card.usage != declared_usage:
+    # Rule 3: Cross-Side Front/Back VIN vs Chassis Integrity
+    if card.vin and card.chassis_number and card.vin != card.chassis_number:
         discrepancies.append(
             _make_issue(
-                "ERR_USAGE_MISMATCH",
+                "ERR_VIN_CHASSIS_MISMATCH",
                 "CRITICAL",
-                "usage",
-                card_value=card.usage,
-                declared_value=declared_usage,
+                "vin_chassis",
+                card_value=f"front_vin={card.vin}",
+                declared_value=f"back_chassis={card.chassis_number}",
             )
         )
 
-    # Rule 4: Restricted Plate Category vs Declared Usage (works even if usage field is occluded)
+    # Rule 4: Restricted Plate Category vs Declared Usage (primary usage check on real cards)
     plate_category = classify_plate_letter(card.plate.letter)
     if plate_category and declared_usage and _plate_category_conflicts(plate_category, declared_usage):
         discrepancies.append(
@@ -204,13 +217,14 @@ def evaluate_pre_issuance(
         )
 
     # Rule 9: VIN Format Validation
-    if card.vin and not _VIN_REGEX.match(card.vin):
+    vin_to_check = card.vin or card.chassis_number
+    if vin_to_check and not _VIN_REGEX.match(vin_to_check):
         discrepancies.append(
             _make_issue(
                 "ERR_VIN_FORMAT",
                 "LOW",
                 "vin",
-                card_value=card.vin,
+                card_value=vin_to_check,
                 declared_value="17_alnum_no_IOQ",
             )
         )
