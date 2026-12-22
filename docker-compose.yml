@@ -8,6 +8,8 @@ services:
     environment:
       - OLLAMA_KEEP_ALIVE=15m
       - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_KV_CACHE_TYPE=q8_0
     volumes:
       - ollama_models:/root/.ollama
     deploy:
@@ -17,6 +19,13 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+
+networks:
+  default:
+    ipam:
+      config:
+        # Avoid 172.18.0.0/16 collision with VPN tun0 (172.18.0.0/30)
+        - subnet: 172.28.0.0/16
 
 volumes:
   ollama_models:

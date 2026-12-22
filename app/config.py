@@ -9,7 +9,8 @@ class Settings(BaseSettings):
     )
 
     ollama_base_url: str = "http://localhost:11434"
-    vlm_model: str = "qwen2.5vl:7b"
+    vlm_model: str = "gemma4:12b-it-qat"
+    vlm_think: bool | None = False
     ollama_keep_alive: str = "15m"
     vlm_timeout_seconds: float = 120.0
 
