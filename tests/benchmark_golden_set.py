@@ -19,12 +19,13 @@ async def run_benchmark() -> int:
     # Warm-up run so cold model load does not skew latency metrics
     first = cases[0]
     warmup = await run_audit(
-        (ROOT_DIR / first["image_path"]).read_bytes(),
+        (ROOT_DIR / first["front_image"]).read_bytes(),
+        (ROOT_DIR / first["back_image"]).read_bytes(),
         DeclaredPolicyForm(**first["declared_form"]),
     )
     print(f"Warm-up ({first['case_id']}): total={warmup.timing.total_ms:.0f}ms (vlm={warmup.timing.vlm_ms:.0f}ms)\n")
 
-    header = f"{'CASE ID':<27} {'VERDICT':<16} {'EXPECTED':<16} {'VLM(ms)':>9} {'TOTAL(ms)':>10} {'STATUS':>8}"
+    header = f"{'CASE ID':<30} {'VERDICT':<16} {'EXPECTED':<16} {'VLM(ms)':>9} {'TOTAL(ms)':>10} {'STATUS':>8}"
     print(header)
     print("-" * len(header))
 
@@ -34,9 +35,10 @@ async def run_benchmark() -> int:
     failures: list[str] = []
 
     for case in cases:
-        img_bytes = (ROOT_DIR / case["image_path"]).read_bytes()
+        front_bytes = (ROOT_DIR / case["front_image"]).read_bytes()
+        back_bytes = (ROOT_DIR / case["back_image"]).read_bytes()
         form = DeclaredPolicyForm(**case["declared_form"])
-        res = await run_audit(img_bytes, form)
+        res = await run_audit(front_bytes, back_bytes, form)
 
         expected_verdict = case["expected_verdict"]
         expected_codes = set(case["expected_error_codes"])
@@ -56,7 +58,7 @@ async def run_benchmark() -> int:
         vlm_times.append(res.timing.vlm_ms)
         total_times.append(res.timing.total_ms)
         print(
-            f"{case['case_id']:<27} {res.verdict:<16} {expected_verdict:<16} "
+            f"{case['case_id']:<30} {res.verdict:<16} {expected_verdict:<16} "
             f"{res.timing.vlm_ms:>9.1f} {res.timing.total_ms:>10.1f} {status:>8}"
         )
 

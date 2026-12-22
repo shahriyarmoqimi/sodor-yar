@@ -8,10 +8,12 @@ import app.core.pipeline as pipeline_mod
 import app.mcp.server as mcp_server
 
 
-def _write_dummy_card(tmp_path: Path) -> str:
-    img_path = tmp_path / "card.jpg"
-    Image.new("RGB", (320, 200), color=(255, 255, 255)).save(img_path, format="JPEG")
-    return str(img_path)
+def _write_dummy_card_pair(tmp_path: Path) -> tuple[str, str]:
+    front_path = tmp_path / "card_front.jpg"
+    back_path = tmp_path / "card_back.jpg"
+    Image.new("RGB", (320, 200), color=(255, 255, 255)).save(front_path, format="JPEG")
+    Image.new("RGB", (320, 200), color=(240, 245, 240)).save(back_path, format="JPEG")
+    return str(front_path), str(back_path)
 
 
 def test_mcp_registers_expected_tools():
@@ -28,9 +30,9 @@ def test_mcp_health_tool(monkeypatch):
     async def _fake_health():
         return {
             "reachable": True,
-            "configured_model": "qwen2.5vl:7b",
+            "configured_model": "gemma4:12b-it-qat",
             "model_available": True,
-            "installed_models": ["qwen2.5vl:7b"],
+            "installed_models": ["gemma4:12b-it-qat"],
         }
 
     monkeypatch.setattr(mcp_server, "check_ollama_health", _fake_health)
@@ -40,47 +42,55 @@ def test_mcp_health_tool(monkeypatch):
 
 
 def test_mcp_extract_tool(monkeypatch, tmp_path):
-    async def _fake_extract(_b64: str):
+    async def _fake_extract_pair(_front_b64: str, _back_b64: str):
         return (
             {
+                "front_readable": True,
+                "back_readable": True,
                 "is_readable": True,
                 "plate": {"two_digits": "12", "letter": "ب", "three_digits": "345", "iran_code": "66"},
-                "vehicle_type": "سواری",
-                "usage": "شخصی",
+                "vin": "NAAP03EE4HJ505980",
+                "vehicle_type": "سواری-هاچ بک",
+                "system": "پژو",
+                "tip": "206TU3",
                 "model_year": 1401,
-                "vin": "NAZ84123456789012",
+                "chassis_number": "NAAP03EE4HJ505980",
             },
             12.0,
         )
 
-    monkeypatch.setattr(pipeline_mod, "extract_card_raw", _fake_extract)
-    card_path = _write_dummy_card(tmp_path)
-    result = asyncio.run(mcp_server.extract_vehicle_card(card_path))
+    monkeypatch.setattr(pipeline_mod, "extract_card_pair_raw", _fake_extract_pair)
+    front_path, back_path = _write_dummy_card_pair(tmp_path)
+    result = asyncio.run(mcp_server.extract_vehicle_card(front_path, back_path))
 
-    assert result["extracted_card"]["usage"] == "personal"
+    assert result["extracted_card"]["vehicle_type"] == "sedan"
     assert result["extracted_card"]["plate"]["letter"] == "ب"
+    assert result["extracted_card"]["vin"] == "NAAP03EE4HJ505980"
     assert result["timing"]["vlm_ms"] == 12.0
 
 
 def test_mcp_audit_tool_detects_taxi_mismatch(monkeypatch, tmp_path):
-    async def _fake_extract(_b64: str):
+    async def _fake_extract_pair(_front_b64: str, _back_b64: str):
         return (
             {
+                "front_readable": True,
+                "back_readable": True,
                 "is_readable": True,
                 "plate": {"two_digits": "44", "letter": "ت", "three_digits": "210", "iran_code": "11"},
-                "vehicle_type": "سواری",
-                "usage": "تاکسی",
-                "model_year": 1400,
                 "vin": "NAZ91123456789034",
+                "vehicle_type": "سواری",
+                "model_year": 1400,
+                "chassis_number": "NAZ91123456789034",
             },
             18.0,
         )
 
-    monkeypatch.setattr(pipeline_mod, "extract_card_raw", _fake_extract)
-    card_path = _write_dummy_card(tmp_path)
+    monkeypatch.setattr(pipeline_mod, "extract_card_pair_raw", _fake_extract_pair)
+    front_path, back_path = _write_dummy_card_pair(tmp_path)
     result = asyncio.run(
         mcp_server.audit_pre_issuance(
-            image_path=card_path,
+            front_image_path=front_path,
+            back_image_path=back_path,
             declared_plate_two_digits="44",
             declared_plate_letter="ت",
             declared_plate_three_digits="210",
@@ -96,9 +106,14 @@ def test_mcp_audit_tool_detects_taxi_mismatch(monkeypatch, tmp_path):
 
     assert result["verdict"] == "REJECT"
     codes = {d["code"] for d in result["discrepancies"]}
-    assert {"ERR_USAGE_MISMATCH", "ERR_PLATE_USAGE_CONFLICT"} <= codes
+    assert "ERR_PLATE_USAGE_CONFLICT" in codes
 
 
 def test_mcp_extract_tool_raises_on_missing_image():
     with pytest.raises(FileNotFoundError):
-        asyncio.run(mcp_server.extract_vehicle_card("/tmp/does-not-exist-sodor-yar.jpg"))
+        asyncio.run(
+            mcp_server.extract_vehicle_card(
+                "/tmp/does-not-exist-sodor-yar-front.jpg",
+                "/tmp/does-not-exist-sodor-yar-back.jpg",
+            )
+        )
